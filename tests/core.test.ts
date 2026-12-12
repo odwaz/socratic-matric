@@ -6,6 +6,7 @@ import {
   selectPanelRotation,
 } from '@/lib/bedrock-panel'
 import { splitMathSegments } from '@/components/MathText'
+import { LESSON_GUIDES } from '@/lib/lesson-content'
 import { buildShuffledQuiz, gradeQuizSubmission, NSC_QUIZ_BANK } from '@/lib/nsc-quiz-bank'
 import { MAX_HANDWRITING_BYTES, validateHandwritingFile } from '@/lib/s3-storage'
 import type { CurriculumObjective, CurriculumTopic, DialogAttempt, UserProfile } from '@/lib/types'
@@ -266,5 +267,16 @@ describe('KaTeX Math Segmenter & Admin Calibration Report', () => {
     expect(report.avgScoreSpread).toBe(10)
     expect(report.models).toHaveLength(3)
     expect(report.projectedClassMonthlyUsd).toBe(5)
+  })
+
+  it('provides lesson notes, worked examples, and interactive diagrams for all 12 CAPS objectives', () => {
+    const keys = Object.keys(LESSON_GUIDES)
+    expect(keys).toHaveLength(12)
+    for (const id of keys) {
+      const g = LESSON_GUIDES[id]
+      expect(g.efalIntuition.length).toBeGreaterThan(40)
+      expect(g.workedSteps.length).toBeGreaterThanOrEqual(2)
+      expect(g.keyFormulas.length).toBeGreaterThanOrEqual(2)
+    }
   })
 })

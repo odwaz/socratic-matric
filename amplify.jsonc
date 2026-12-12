@@ -1,0 +1,17 @@
+{
+  // AWS Amplify Gen 3 configuration for SocraticMatric
+  "name": "socratic-matric",
+  "deploy": {
+    "install": "npm ci",
+    "build": "npx @aws-amplifygen3/adapter-nextjs",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    "auth": {
+      "appName": "SocraticMatric",
+      "emailAndPassword": {
+        "enabled": true
+      }
+    }
+  }
+}

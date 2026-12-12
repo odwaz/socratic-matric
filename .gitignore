@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Next.js
+.next/
+out/
+
+# AWS Amplify Gen 3 local/build artifacts
+/.amplify/
+amplify.local.json
+.secrets/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db

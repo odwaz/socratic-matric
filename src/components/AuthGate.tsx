@@ -10,7 +10,7 @@ interface AuthGateProps {
 }
 
 export function AuthGate({ onAuthenticated }: AuthGateProps) {
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin')
+  const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [displayName, setDisplayName] = useState('')
@@ -20,12 +20,14 @@ export function AuthGate({ onAuthenticated }: AuthGateProps) {
   const [busy, setBusy] = useState(false)
   const [demoBusy, setDemoBusy] = useState<UserRole | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
 
   const configured = isBackendConfigured()
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
+    setNotice(null)
     if (!configured) {
       setError('Amplify backend configuration is not available in this environment.')
       return
@@ -33,6 +35,26 @@ export function AuthGate({ onAuthenticated }: AuthGateProps) {
     setBusy(true)
     try {
       const backend = getBackendClient()
+      if (mode === 'forgot') {
+        const resetRes = await backend.auth.requestPasswordReset({
+          email: email.trim(),
+          redirectTo: `${window.location.origin}/reset-password`,
+        })
+        if (resetRes.error) {
+          setError(
+            resetRes.error.code === 'over_request_rate_limit'
+              ? 'Too many email requests. Please wait a minute before requesting another link.'
+              : resetRes.error.message || 'Could not request password reset email.'
+          )
+          setBusy(false)
+          return
+        }
+        setNotice(
+          'If an account exists for that email address, a password-reset link has been sent via AWS Amplify auth email. Check your inbox (and spam folder).'
+        )
+        setBusy(false)
+        return
+      }
       if (mode === 'signup') {
         if (password.length < 8) {
           setError('Password must be at least 8 characters.')
@@ -221,17 +243,18 @@ export function AuthGate({ onAuthenticated }: AuthGateProps) {
           <div className="border border-[#DDD5C5] bg-[#FDFCF9] p-7 sm:p-9">
             <div className="flex items-center justify-between border-b border-[#E4DDD0] pb-4">
               <h2 className="font-editorial text-2xl font-medium text-[#11241E]">
-                {mode === 'signin' ? 'Sign in' : 'Create account'}
+                {mode === 'signin' ? 'Sign in' : mode === 'signup' ? 'Create account' : 'Reset password'}
               </h2>
               <button
                 type="button"
                 onClick={() => {
                   setMode(mode === 'signin' ? 'signup' : 'signin')
                   setError(null)
+                  setNotice(null)
                 }}
                 className="text-xs font-semibold text-[#154D38] underline decoration-[#154D38]/40 underline-offset-4 hover:decoration-[#154D38]"
               >
-                {mode === 'signin' ? 'New here? Create account' : 'Have an account? Sign in'}
+                {mode === 'signin' ? 'New here? Create account' : 'Back to sign in'}
               </button>
             </div>
 
@@ -315,20 +338,50 @@ export function AuthGate({ onAuthenticated }: AuthGateProps) {
                 />
               </div>
 
-              <div>
-                <label className="block font-mono text-[11px] uppercase tracking-wider text-[#55625D]">
-                  Password
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimum 8 characters"
-                  className="mt-1.5 w-full border border-[#D7CFC0] bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#154D38]"
-                />
-              </div>
+              {mode !== 'forgot' && (
+                <div>
+                  <div className="flex items-center justify-between">
+                    <label className="block font-mono text-[11px] uppercase tracking-wider text-[#55625D]">
+                      Password
+                    </label>
+                    {mode === 'signin' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMode('forgot')
+                          setError(null)
+                          setNotice(null)
+                        }}
+                        className="text-[11px] font-medium text-[#154D38] hover:underline"
+                      >
+                        Forgot password?
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Minimum 8 characters"
+                    className="mt-1.5 w-full border border-[#D7CFC0] bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#154D38]"
+                  />
+                </div>
+              )}
+
+              {mode === 'forgot' && (
+                <p className="text-xs leading-relaxed text-[#55625D]">
+                  Enter the real email address you registered with. AWS Amplify will email a one-time reset link to
+                  choose a new password.
+                </p>
+              )}
+
+              {notice && (
+                <div className="border-l-2 border-[#154D38] bg-[#EEF5F1] px-3.5 py-2.5 text-xs text-[#11241E]">
+                  {notice}
+                </div>
+              )}
 
               {error && (
                 <div className="border-l-2 border-[#9F2B2B] bg-[#FAF0EE] px-3.5 py-2.5 text-xs text-[#7D2222]">
@@ -342,7 +395,11 @@ export function AuthGate({ onAuthenticated }: AuthGateProps) {
                 className="flex w-full items-center justify-center gap-2 bg-[#11241E] px-4 py-3 text-sm font-semibold text-[#FDFCF9] transition hover:bg-[#154D38] disabled:opacity-60"
               >
                 {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-                {mode === 'signin' ? 'Sign In' : 'Create Free Account'}
+                {mode === 'signin'
+                  ? 'Sign In'
+                  : mode === 'signup'
+                    ? 'Create Free Account'
+                    : 'Send Password Reset Email'}
               </button>
             </form>
 

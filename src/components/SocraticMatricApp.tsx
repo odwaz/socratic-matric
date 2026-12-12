@@ -281,7 +281,7 @@ export function SocraticMatricApp() {
           <span className="font-editorial text-lg">SocraticMatric</span>
         </button>
         <span className="font-mono text-[10px] uppercase tracking-wider text-[#E5C185]">
-          {profile.role} · {profile.display_name.split(' ')[0]}
+          {profile.role} · {profile.display_name}
         </span>
       </div>
 

@@ -1,16 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  Loader2,
-  Play,
-  RotateCcw,
-  Timer,
-  XCircle,
-} from 'lucide-react'
+import { Check, Clock, Loader2, Play, RotateCcw, X } from 'lucide-react'
 import { buildShuffledQuiz } from '@/lib/nsc-quiz-bank'
 import type { QuizQuestion, QuizSession, SubjectName } from '@/lib/types'
 import { MathText } from './MathText'
@@ -20,7 +11,7 @@ interface NscQuickQuizProps {
   onJumpToTopic?: (topicId: string) => void
 }
 
-const QUIZ_DURATION_SECONDS = 300 // 5-minute timed NSC self-check
+const QUIZ_DURATION_SECONDS = 300
 
 export function NscQuickQuiz({ onQuizCompleted, onJumpToTopic }: NscQuickQuizProps) {
   const [subject, setSubject] = useState<SubjectName | 'Mixed'>('Mixed')
@@ -71,11 +62,7 @@ export function NscQuickQuiz({ onQuizCompleted, onJumpToTopic }: NscQuickQuizPro
       const res = await fetch('/api/quiz', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          subject,
-          durationSeconds: elapsed,
-          submissions,
-        }),
+        body: JSON.stringify({ subject, durationSeconds: elapsed, submissions }),
       })
       const payload = (await res.json()) as { session?: QuizSession; error?: string }
       if (!res.ok || !payload.session) {
@@ -97,131 +84,128 @@ export function NscQuickQuiz({ onQuizCompleted, onJumpToTopic }: NscQuickQuizPro
 
   if (questions.length === 0) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-        <div className="max-w-2xl space-y-4">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">
-            <Timer className="h-3.5 w-3.5" />
-            5-Minute Timed NSC Exam Self-Check
-          </div>
-          <h2 className="text-2xl font-extrabold text-slate-900">
-            Test your Grade 12 CAPS reflexes under exam pressure
-          </h2>
-          <p className="text-sm leading-relaxed text-slate-600">
-            Each drill shuffles 6 high-yield NSC Paper 1 &amp; Paper 2 diagnostic items targeting classic Matric
-            misconception traps. Every question shows full KaTeX memorandum reasoning after submission, and your score
-            is saved to Amplify PostgreSQL 17.
+      <div className="space-y-8">
+        <header className="border-b border-[#E4DDD0] pb-5">
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#B86B1A]">
+            5-Minute Timed Exam Practice
           </p>
+          <h1 className="mt-1 font-editorial text-3xl font-medium text-[#11241E]">
+            Timed NSC Self-Check Drills
+          </h1>
+          <p className="mt-1 max-w-2xl text-sm text-[#55625D]">
+            Six shuffled Grade 12 diagnostic questions targeting classic NSC Paper 1 &amp; Paper 2 misconception traps,
+            with full memorandum explanations immediately on submission.
+          </p>
+        </header>
 
-          <div className="grid gap-3 pt-2 sm:grid-cols-3">
-            {(['Mixed', 'Mathematics', 'Physical Sciences'] as const).map((subj) => (
-              <button
-                key={subj}
-                type="button"
-                onClick={() => startQuiz(subj)}
-                className="flex flex-col items-start rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-left transition hover:border-emerald-700 hover:bg-emerald-50/60"
-              >
-                <span className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900">
-                  <Play className="h-4 w-4 text-emerald-700" />
-                  {subj === 'Mixed' ? 'Mixed CAPS Drill' : subj}
+        <div className="grid divide-y divide-[#E4DDD0] border border-[#DDD5C5] bg-[#FDFCF9] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          {(['Mixed', 'Mathematics', 'Physical Sciences'] as const).map((subj) => (
+            <button
+              key={subj}
+              type="button"
+              onClick={() => startQuiz(subj)}
+              className="group p-6 text-left transition hover:bg-[#F3EFE6]"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase tracking-widest text-[#154D38]">
+                  6 Questions · 5 Min
                 </span>
-                <span className="mt-1 text-xs text-slate-500">6 shuffled questions · 5 min</span>
-              </button>
-            ))}
-          </div>
+                <Play className="h-4 w-4 text-[#154D38] transition group-hover:translate-x-0.5" />
+              </div>
+              <div className="mt-3 font-editorial text-xl font-medium text-[#11241E]">
+                {subj === 'Mixed' ? 'Mixed CAPS Drill' : subj}
+              </div>
+              <p className="mt-1 text-xs text-[#55625D]">
+                Shuffled options &amp; instant NSC memo breakdown.
+              </p>
+            </button>
+          ))}
         </div>
       </div>
     )
   }
 
   return (
-    <div className="space-y-5">
-      {/* Sticky Quiz Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4DDD0] pb-4">
         <div>
-          <div className="text-sm font-bold text-slate-900">
-            {subject} Timed NSC Self-Check ({answeredCount}/{questions.length} answered)
-          </div>
-          <div className="mt-1 h-1.5 w-48 overflow-hidden rounded-full bg-slate-100">
+          <p className="font-mono text-[11px] uppercase tracking-widest text-[#55625D]">
+            {subject} NSC Self-Check · {answeredCount}/{questions.length} Answered
+          </p>
+          <div className="mt-2 h-1 w-48 bg-[#E4DDD0]">
             <div
-              className="h-full rounded-full bg-emerald-700 transition-all"
+              className="h-full bg-[#154D38] transition-all"
               style={{ width: `${(answeredCount / questions.length) * 100}%` }}
             />
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-4">
           {!result && (
-            <div
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 font-mono text-sm font-bold ${
-                secondsLeft <= 60 ? 'bg-rose-100 text-rose-900' : 'bg-slate-100 text-slate-900'
+            <span
+              className={`inline-flex items-center gap-1.5 font-mono text-sm font-semibold ${
+                secondsLeft <= 60 ? 'text-[#9F2B2B]' : 'text-[#11241E]'
               }`}
             >
               <Clock className="h-4 w-4" />
               {mins}:{secs}
-            </div>
+            </span>
           )}
           <button
             type="button"
             onClick={() => setQuestions([])}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 border border-[#D7CFC0] bg-[#FDFCF9] px-3 py-1.5 text-xs font-semibold text-[#141D1A] hover:bg-[#F3EFE6]"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            New Quiz
+            New Drill
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* Result Summary Banner */}
       {result && (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="text-xs font-bold uppercase tracking-wider text-emerald-900">
-                NSC Self-Check Complete · Saved to Amplify Postgres 17
-              </div>
-              <div className="mt-1 text-2xl font-extrabold text-emerald-950">
-                {result.score}% ({result.correct_count} / {result.total_questions} correct in{' '}
-                {result.duration_seconds}s)
-              </div>
-            </div>
-            {result.weak_topics.length > 0 && (
-              <div className="rounded-xl bg-amber-100/90 px-3.5 py-2 text-xs font-semibold text-amber-950">
-                Focus Socratic review on: {result.weak_topics.join(', ')}
-              </div>
-            )}
+        <div className="border-l-2 border-[#154D38] bg-[#EEF5F1] px-5 py-4">
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#154D38]">
+            Drill Complete · Saved
           </div>
+          <div className="mt-1 font-editorial text-2xl font-medium text-[#11241E]">
+            {result.score}% ({result.correct_count} of {result.total_questions} correct in {result.duration_seconds}s)
+          </div>
+          {result.weak_topics.length > 0 && (
+            <p className="mt-1 text-xs text-[#4C5954]">
+              Suggested Socratic review: <strong>{result.weak_topics.join(', ')}</strong>
+            </p>
+          )}
         </div>
       )}
 
-      {/* Question Cards */}
-      <div className="space-y-4">
+      <div className="divide-y divide-[#E4DDD0] border border-[#DDD5C5] bg-[#FDFCF9]">
         {questions.map((q, idx) => {
           const chosen = answers[q.id]
           const isCorrect = chosen === q.correctOptionId
           return (
-            <div key={q.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold text-emerald-800">
+            <div key={q.id} className="p-6">
+              <div className="flex items-baseline justify-between gap-2 font-mono text-[10px] uppercase tracking-wider text-[#6B7873]">
+                <span className="font-semibold text-[#154D38]">
                   Question {idx + 1} · {q.subject}
                 </span>
-                <span className="font-mono text-[11px] text-slate-400">{q.capsCode}</span>
+                <span>{q.capsCode}</span>
               </div>
 
-              <div className="mt-2 text-sm font-semibold leading-relaxed text-slate-900">
+              <div className="mt-2 font-editorial text-lg leading-relaxed text-[#11241E]">
                 <MathText text={q.prompt} />
               </div>
 
-              <div className="mt-3.5 grid gap-2 sm:grid-cols-2">
+              <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
                 {q.options.map((opt) => {
                   const selected = chosen === opt.id
-                  let style = 'border-slate-200 bg-white hover:border-slate-300'
+                  let style = 'border-[#DDD5C5] bg-white hover:border-[#154D38]/50'
                   if (!result && selected) {
-                    style = 'border-emerald-700 bg-emerald-50 ring-1 ring-emerald-700/20'
+                    style = 'border-[#154D38] bg-[#EEF5F1]'
                   } else if (result) {
                     if (opt.id === q.correctOptionId) {
-                      style = 'border-emerald-600 bg-emerald-50 text-emerald-950'
+                      style = 'border-[#154D38] bg-[#EEF5F1] text-[#11241E]'
                     } else if (selected && opt.id !== q.correctOptionId) {
-                      style = 'border-rose-500 bg-rose-50 text-rose-950'
+                      style = 'border-[#9F2B2B] bg-[#FAF0EE] text-[#7D2222]'
                     }
                   }
                   return (
@@ -230,7 +214,7 @@ export function NscQuickQuiz({ onQuizCompleted, onJumpToTopic }: NscQuickQuizPro
                       type="button"
                       disabled={Boolean(result)}
                       onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: opt.id }))}
-                      className={`rounded-xl border p-3 text-left text-xs font-medium transition ${style}`}
+                      className={`border px-3.5 py-3 text-left text-xs font-medium transition ${style}`}
                     >
                       <MathText text={opt.text} />
                     </button>
@@ -239,39 +223,32 @@ export function NscQuickQuiz({ onQuizCompleted, onJumpToTopic }: NscQuickQuizPro
               </div>
 
               {result && (
-                <div className="mt-4 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
-                  <div className="flex items-center justify-between gap-2">
+                <div className="mt-4 border-l-2 border-[#D7CFC0] bg-[#F6F3EC] px-4 py-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span
-                      className={`inline-flex items-center gap-1.5 font-bold ${
-                        isCorrect ? 'text-emerald-800' : 'text-rose-800'
+                      className={`inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase ${
+                        isCorrect ? 'text-[#154D38]' : 'text-[#9F2B2B]'
                       }`}
                     >
-                      {isCorrect ? (
-                        <CheckCircle2 className="h-4 w-4" />
-                      ) : (
-                        <XCircle className="h-4 w-4" />
-                      )}
-                      {isCorrect ? 'Correct — NSC Memorandum' : 'Incorrect — NSC Memorandum'}
+                      {isCorrect ? <Check className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
+                      {isCorrect ? 'Correct · NSC Memorandum' : 'Incorrect · NSC Memorandum'}
                     </span>
                     {!isCorrect && onJumpToTopic && (
                       <button
                         type="button"
                         onClick={() => onJumpToTopic(q.topicId)}
-                        className="rounded-lg bg-emerald-800 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-900"
+                        className="font-semibold text-[#154D38] underline underline-offset-4"
                       >
-                        Practice in Socratic Studio →
+                        Practice this topic in Study Studio →
                       </button>
                     )}
                   </div>
-                  <p className="text-slate-700">
+                  <p className="mt-2 leading-relaxed text-[#24302C]">
                     <MathText text={q.memoExplanation} />
                   </p>
-                  <div className="flex items-start gap-1.5 text-[11px] text-amber-900">
-                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
-                    <span>
-                      <strong>Common Matric Trap:</strong> <MathText text={q.misconceptionTrap} />
-                    </span>
-                  </div>
+                  <p className="mt-1.5 text-[11px] text-[#7D4B12]">
+                    <strong>Common Matric Trap:</strong> <MathText text={q.misconceptionTrap} />
+                  </p>
                 </div>
               )}
             </div>
@@ -280,9 +257,7 @@ export function NscQuickQuiz({ onQuizCompleted, onJumpToTopic }: NscQuickQuizPro
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-800">
-          {error}
-        </div>
+        <div className="border-l-2 border-[#9F2B2B] bg-[#FAF0EE] px-4 py-2.5 text-xs text-[#7D2222]">{error}</div>
       )}
 
       {!result && (
@@ -291,10 +266,10 @@ export function NscQuickQuiz({ onQuizCompleted, onJumpToTopic }: NscQuickQuizPro
             type="button"
             disabled={submitting || answeredCount === 0}
             onClick={handleSubmitQuiz}
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-900 disabled:opacity-60"
+            className="inline-flex items-center gap-2 bg-[#11241E] px-6 py-3 text-xs font-semibold text-[#FDFCF9] hover:bg-[#154D38] disabled:opacity-60"
           >
-            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-            Submit &amp; Check NSC Memorandum ({answeredCount}/{questions.length})
+            {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            Submit &amp; Check Memorandum ({answeredCount}/{questions.length})
           </button>
         </div>
       )}

@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     }
 
     const profile = await getServerUserProfile(sessionCtx.user.id)
-    if (!profile || profile.role !== 'teacher') {
+    if (!profile || (profile.role !== 'teacher' && profile.role !== 'admin')) {
       return Response.json({ error: 'Teacher role required to author CAPS objectives.' }, { status: 403 })
     }
 

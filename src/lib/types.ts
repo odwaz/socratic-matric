@@ -1,6 +1,6 @@
 export type SubjectName = 'Mathematics' | 'Physical Sciences'
 export type BloomLevel = 'understand' | 'apply' | 'analyze' | 'evaluate'
-export type UserRole = 'learner' | 'teacher'
+export type UserRole = 'learner' | 'teacher' | 'admin'
 export type MasteryStatus = 'needs_support' | 'developing' | 'mastered'
 
 export interface CommonMisconception {
@@ -177,4 +177,41 @@ export interface CohortAnalytics {
   heatmap: ObjectiveHeatmapRow[]
   misconceptionHotspots: MisconceptionHotspot[]
   interventionAlerts: InterventionAlert[]
+}
+
+export interface ModelCalibrationStat {
+  modelId: string
+  modelLabel: string
+  invocations: number
+  markerCount: number
+  reviewerCount: number
+  finaliserCount: number
+  avgScore: number
+  avgLatencyMs: number
+  fallbackCount: number
+}
+
+export interface RecentAuditRow {
+  attemptId: number
+  objectiveTitle: string
+  finalScore: number
+  agreement: string
+  spread: number
+  estimatedCostUsd: number
+  stages: Array<{ role: string; modelLabel: string; score: number; latencyMs: number; status: string }>
+  createdAt: string
+}
+
+export interface AdminCalibrationReport {
+  totalAuditedAttempts: number
+  unanimousCount: number
+  adjustedCount: number
+  heuristicCount: number
+  agreementRatePct: number
+  avgScoreSpread: number
+  totalSpendUsd: number
+  avgCostPerAttemptUsd: number
+  projectedClassMonthlyUsd: number
+  models: ModelCalibrationStat[]
+  recentAudits: RecentAuditRow[]
 }

@@ -1,7 +1,6 @@
 'use client'
 
 import { useMemo } from 'react'
-import { Award, CheckCircle2, Clock, TrendingUp } from 'lucide-react'
 import type { CurriculumObjective, DialogAttempt, QuizSession } from '@/lib/types'
 import { MathText } from './MathText'
 
@@ -32,7 +31,6 @@ export function MasteryTrendChart({
     return chronological[chronological.length - 1].overall_score - chronological[0].overall_score
   }, [chronological])
 
-  // SVG chart coordinates
   const width = 620
   const height = 210
   const padX = 40
@@ -58,47 +56,49 @@ export function MasteryTrendChart({
   const masteryLineY = padY + innerH - 0.8 * innerH
 
   return (
-    <div className="space-y-6">
-      {/* Trend Chart Card */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-              <TrendingUp className="h-4 w-4 text-emerald-700" />
-              Mastery Progress Trend
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Conceptual score trajectory across your Socratic explanations (80% = CAPS Mastery).
-            </p>
-          </div>
-          {trendDelta !== null && (
-            <span
-              className={`rounded-full px-3 py-1 text-xs font-bold ${
-                trendDelta >= 0
-                  ? 'bg-emerald-100 text-emerald-900'
-                  : 'bg-amber-100 text-amber-900'
-              }`}
-            >
-              {trendDelta >= 0 ? `+${trendDelta}%` : `${trendDelta}%`} since first attempt
-            </span>
-          )}
+    <div className="space-y-8">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E4DDD0] pb-5">
+        <div>
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#B86B1A]">
+            Mastery Ledger
+          </p>
+          <h1 className="mt-1 font-editorial text-3xl font-medium text-[#11241E]">
+            Progress Trend &amp; Attempt History
+          </h1>
+        </div>
+        {trendDelta !== null && (
+          <span
+            className={`font-mono text-xs font-semibold ${
+              trendDelta >= 0 ? 'text-[#154D38]' : 'text-[#B86B1A]'
+            }`}
+          >
+            {trendDelta >= 0 ? `+${trendDelta}%` : `${trendDelta}%`} since first explanation
+          </span>
+        )}
+      </header>
+
+      <section className="border border-[#E4DDD0] bg-[#FDFCF9] p-6">
+        <div className="mb-3 flex items-baseline justify-between">
+          <h2 className="font-editorial text-lg font-medium text-[#11241E]">Conceptual Mastery Curve</h2>
+          <span className="font-mono text-[10px] uppercase tracking-wider text-[#6B7873]">
+            Target: 80% Exam-Ready
+          </span>
         </div>
 
         {chronological.length === 0 ? (
-          <div className="mt-6 rounded-xl border border-dashed border-slate-200 bg-slate-50 py-10 text-center text-xs text-slate-500">
-            Submit your first Socratic explanation to start plotting your mastery curve!
+          <div className="border border-dashed border-[#DDD5C5] bg-[#F6F3EC] py-10 text-center text-xs text-[#6B7873]">
+            Submit your first Socratic explanation to begin tracking your mastery trajectory.
           </div>
         ) : (
-          <div className="mt-4 overflow-x-auto">
+          <div className="overflow-x-auto">
             <svg viewBox={`0 0 ${width} ${height}`} className="h-52 w-full min-w-[440px]">
               <defs>
-                <linearGradient id="masteryGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#059669" stopOpacity="0.28" />
-                  <stop offset="100%" stopColor="#059669" stopOpacity="0.02" />
+                <linearGradient id="editorialMasteryGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#154D38" stopOpacity="0.22" />
+                  <stop offset="100%" stopColor="#154D38" stopOpacity="0.01" />
                 </linearGradient>
               </defs>
 
-              {/* Horizontal grid lines */}
               {[0, 25, 50, 75, 100].map((val) => {
                 const y = padY + innerH - (val / 100) * innerH
                 return (
@@ -108,55 +108,54 @@ export function MasteryTrendChart({
                       y1={y}
                       x2={width - padX}
                       y2={y}
-                      stroke="#e2e8f0"
+                      stroke="#E4DDD0"
                       strokeDasharray={val === 0 ? undefined : '3 3'}
                     />
-                    <text x={padX - 8} y={y + 4} textAnchor="end" className="fill-slate-400 text-[10px]">
+                    <text x={padX - 8} y={y + 4} textAnchor="end" className="fill-[#83908B] font-mono text-[10px]">
                       {val}%
                     </text>
                   </g>
                 )
               })}
 
-              {/* 80% Mastery Threshold */}
               <line
                 x1={padX}
                 y1={masteryLineY}
                 x2={width - padX}
                 y2={masteryLineY}
-                stroke="#059669"
-                strokeWidth="1.5"
-                strokeDasharray="6 4"
+                stroke="#154D38"
+                strokeWidth="1.25"
+                strokeDasharray="5 4"
               />
               <text
                 x={width - padX}
                 y={masteryLineY - 5}
                 textAnchor="end"
-                className="fill-emerald-700 text-[10px] font-semibold"
+                className="fill-[#154D38] font-mono text-[10px]"
               >
-                80% Mastery Target
+                80% Mastery
               </text>
 
-              {areaPath && <path d={areaPath} fill="url(#masteryGrad)" />}
+              {areaPath && <path d={areaPath} fill="url(#editorialMasteryGrad)" />}
               {points.length > 1 && (
-                <path d={linePath} fill="none" stroke="#065f46" strokeWidth="2.5" strokeLinecap="round" />
+                <path d={linePath} fill="none" stroke="#11241E" strokeWidth="2" strokeLinecap="round" />
               )}
 
               {points.map((p, idx) => {
                 const fill =
                   p.attempt.overall_score >= 80
-                    ? '#059669'
+                    ? '#154D38'
                     : p.attempt.overall_score >= 50
-                      ? '#d97706'
-                      : '#e11d48'
+                      ? '#B86B1A'
+                      : '#9F2B2B'
                 return (
                   <g key={p.attempt.id}>
-                    <circle cx={p.x} cy={p.y} r="5.5" fill={fill} stroke="#ffffff" strokeWidth="2" />
+                    <circle cx={p.x} cy={p.y} r="5" fill={fill} stroke="#FDFCF9" strokeWidth="2" />
                     <text
                       x={p.x}
                       y={p.y - 10}
                       textAnchor="middle"
-                      className="fill-slate-800 text-[10px] font-bold"
+                      className="fill-[#11241E] font-mono text-[10px] font-semibold"
                     >
                       {p.attempt.overall_score}%
                     </text>
@@ -164,7 +163,7 @@ export function MasteryTrendChart({
                       x={p.x}
                       y={height - 4}
                       textAnchor="middle"
-                      className="fill-slate-400 text-[9px]"
+                      className="fill-[#83908B] font-mono text-[9px]"
                     >
                       #{idx + 1}
                     </text>
@@ -174,18 +173,16 @@ export function MasteryTrendChart({
             </svg>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Two-column History: Socratic Attempts + Timed NSC Quizzes */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-7">
-          <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-            <Clock className="h-4 w-4 text-emerald-700" />
+      <div className="grid gap-8 lg:grid-cols-12">
+        <section className="space-y-3 lg:col-span-7">
+          <h2 className="font-editorial text-xl font-medium text-[#11241E]">
             Socratic Attempt History ({latestFirst.length})
-          </h3>
-          <div className="mt-4 space-y-3">
+          </h2>
+          <div className="divide-y divide-[#E4DDD0] border border-[#E4DDD0] bg-[#FDFCF9]">
             {latestFirst.length === 0 ? (
-              <p className="text-xs text-slate-500">No Socratic attempts recorded yet.</p>
+              <p className="p-5 text-xs text-[#6B7873]">No Socratic attempts yet.</p>
             ) : (
               latestFirst.map((a) => {
                 const obj = objMap.get(a.objective_id)
@@ -194,95 +191,68 @@ export function MasteryTrendChart({
                     key={a.id}
                     type="button"
                     onClick={() => onSelectObjective(a.objective_id)}
-                    className="w-full rounded-xl border border-slate-200 p-3.5 text-left transition hover:border-emerald-700/40 hover:bg-emerald-50/30"
+                    className="block w-full p-4 text-left transition hover:bg-[#F9F7F2]"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="text-xs font-bold text-slate-900">
-                          {obj?.title ?? a.objective_id}
-                        </div>
-                        <div className="mt-1 line-clamp-2 text-[11px] text-slate-600">
-                          <MathText text={a.learner_feedback} />
-                        </div>
-                      </div>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-sm font-semibold text-[#11241E]">
+                        {obj?.title ?? a.objective_id}
+                      </span>
                       <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
+                        className={`font-mono text-sm font-semibold ${
                           a.overall_score >= 80
-                            ? 'bg-emerald-100 text-emerald-900'
+                            ? 'text-[#154D38]'
                             : a.overall_score >= 50
-                              ? 'bg-amber-100 text-amber-900'
-                              : 'bg-rose-100 text-rose-900'
+                              ? 'text-[#B86B1A]'
+                              : 'text-[#9F2B2B]'
                         }`}
                       >
                         {a.overall_score}%
                       </span>
                     </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] text-slate-400">
-                      <span>{new Date(a.created_at).toLocaleString()}</span>
-                      <span>•</span>
-                      <span>Coverage {a.concept_coverage}%</span>
-                      {a.detected_misconceptions?.length > 0 && (
-                        <>
-                          <span>•</span>
-                          <span className="font-semibold text-rose-700">
-                            {a.detected_misconceptions.length} misconception(s)
-                          </span>
-                        </>
-                      )}
+                    <p className="mt-1 line-clamp-2 text-xs text-[#55625D]">
+                      <MathText text={a.learner_feedback} />
+                    </p>
+                    <div className="mt-2 font-mono text-[10px] text-[#83908B]">
+                      {new Date(a.created_at).toLocaleString()} · Coverage {a.concept_coverage}%
                     </div>
                   </button>
                 )
               })
             )}
           </div>
-        </div>
+        </section>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-5">
-          <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-            <Award className="h-4 w-4 text-amber-600" />
-            Timed NSC Quiz History ({quizSessions.length})
-          </h3>
-          <div className="mt-4 space-y-3">
+        <section className="space-y-3 lg:col-span-5">
+          <h2 className="font-editorial text-xl font-medium text-[#11241E]">
+            Timed NSC Drills ({quizSessions.length})
+          </h2>
+          <div className="divide-y divide-[#E4DDD0] border border-[#E4DDD0] bg-[#FDFCF9]">
             {quizSessions.length === 0 ? (
-              <p className="text-xs text-slate-500">
-                Complete a Timed NSC Quick Quiz to track your exam speed and accuracy here.
-              </p>
+              <p className="p-5 text-xs text-[#6B7873]">No timed NSC drills completed yet.</p>
             ) : (
               quizSessions.map((q) => (
-                <div key={q.id} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-slate-900">{q.subject} NSC Drill</span>
+                <div key={q.id} className="p-4">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-sm font-semibold text-[#11241E]">{q.subject} Drill</span>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
-                        q.score >= 80
-                          ? 'bg-emerald-100 text-emerald-900'
-                          : q.score >= 50
-                            ? 'bg-amber-100 text-amber-900'
-                            : 'bg-rose-100 text-rose-900'
+                      className={`font-mono text-sm font-semibold ${
+                        q.score >= 80 ? 'text-[#154D38]' : q.score >= 50 ? 'text-[#B86B1A]' : 'text-[#9F2B2B]'
                       }`}
                     >
                       {q.score}% ({q.correct_count}/{q.total_questions})
                     </span>
                   </div>
-                  <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-500">
-                    <span>Completed in {q.duration_seconds}s</span>
-                    <span>•</span>
-                    <span>{new Date(q.created_at).toLocaleDateString()}</span>
+                  <div className="mt-1 font-mono text-[10px] text-[#83908B]">
+                    {q.duration_seconds}s · {new Date(q.created_at).toLocaleDateString()}
                   </div>
-                  {q.weak_topics?.length > 0 ? (
-                    <div className="mt-2 text-[11px] text-amber-900">
-                      Review: {q.weak_topics.join(', ')}
-                    </div>
-                  ) : (
-                    <div className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
-                      <CheckCircle2 className="h-3.5 w-3.5" /> Clean sweep — zero weak topics!
-                    </div>
+                  {q.weak_topics?.length > 0 && (
+                    <p className="mt-1.5 text-xs text-[#7D4B12]">Review: {q.weak_topics.join(', ')}</p>
                   )}
                 </div>
               ))
             )}
           </div>
-        </div>
+        </section>
       </div>
     </div>
   )

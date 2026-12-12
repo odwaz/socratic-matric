@@ -1,11 +1,14 @@
 import type {
+  AdminCalibrationReport,
   CohortAnalytics,
   CurriculumObjective,
   CurriculumTopic,
   DialogAttempt,
   InterventionAlert,
   MisconceptionHotspot,
+  ModelCalibrationStat,
   ObjectiveHeatmapRow,
+  RecentAuditRow,
   UserProfile,
 } from './types'
 
@@ -200,5 +203,141 @@ export function computeCohortAnalytics(params: {
     heatmap,
     misconceptionHotspots,
     interventionAlerts: alerts.slice(0, 10),
+  }
+}
+
+export function computeAdminCalibrationReport(params: {
+  attempts: DialogAttempt[]
+  objectives: CurriculumObjective[]
+}): AdminCalibrationReport {
+  const { attempts, objectives } = params
+  const objTitleById = new Map(objectives.map((o) => [o.id, o.title]))
+
+  let unanimousCount = 0
+  let adjustedCount = 0
+  let heuristicCount = 0
+  let totalSpread = 0
+  let spreadSamples = 0
+  let totalSpendUsd = 0
+
+  const modelMap = new Map<
+    string,
+    {
+      modelId: string
+      modelLabel: string
+      invocations: number
+      markerCount: number
+      reviewerCount: number
+      finaliserCount: number
+      scoreSum: number
+      latencySum: number
+      latencySamples: number
+      fallbackCount: number
+    }
+  >()
+
+  const recentAudits: RecentAuditRow[] = []
+
+  const sorted = attempts.slice().sort((a, b) => b.created_at.localeCompare(a.created_at))
+
+  for (const a of sorted) {
+    const audit = a.panel_audit
+    if (!audit || !Array.isArray(audit.stages)) continue
+
+    if (audit.agreement === 'unanimous') unanimousCount += 1
+    else if (audit.agreement === 'adjusted_after_review') adjustedCount += 1
+    else heuristicCount += 1
+
+    const cost = Number(audit.estimatedCostUsd ?? 0)
+    if (Number.isFinite(cost)) totalSpendUsd += cost
+
+    const okScores = audit.stages.filter((s) => s.status === 'ok').map((s) => s.score)
+    const spread = okScores.length >= 2 ? Math.max(...okScores) - Math.min(...okScores) : 0
+    if (okScores.length >= 2) {
+      totalSpread += spread
+      spreadSamples += 1
+    }
+
+    for (const st of audit.stages) {
+      const existing = modelMap.get(st.modelId) ?? {
+        modelId: st.modelId,
+        modelLabel: st.modelLabel,
+        invocations: 0,
+        markerCount: 0,
+        reviewerCount: 0,
+        finaliserCount: 0,
+        scoreSum: 0,
+        latencySum: 0,
+        latencySamples: 0,
+        fallbackCount: 0,
+      }
+      existing.invocations += 1
+      if (st.role === 'marker') existing.markerCount += 1
+      else if (st.role === 'reviewer') existing.reviewerCount += 1
+      else if (st.role === 'finaliser') existing.finaliserCount += 1
+      existing.scoreSum += st.score
+      if (st.status === 'ok' && st.latencyMs > 0) {
+        existing.latencySum += st.latencyMs
+        existing.latencySamples += 1
+      }
+      if (st.status === 'fallback') existing.fallbackCount += 1
+      modelMap.set(st.modelId, existing)
+    }
+
+    if (recentAudits.length < 10) {
+      recentAudits.push({
+        attemptId: a.id,
+        objectiveTitle: objTitleById.get(a.objective_id) ?? a.objective_id,
+        finalScore: a.overall_score,
+        agreement: audit.agreement,
+        spread,
+        estimatedCostUsd: cost,
+        stages: audit.stages.map((s) => ({
+          role: s.role,
+          modelLabel: s.modelLabel,
+          score: s.score,
+          latencyMs: s.latencyMs,
+          status: s.status,
+        })),
+        createdAt: a.created_at,
+      })
+    }
+  }
+
+  const totalAuditedAttempts = unanimousCount + adjustedCount + heuristicCount
+  const bedrockCount = unanimousCount + adjustedCount
+  const agreementRatePct = bedrockCount > 0 ? Math.round((unanimousCount / bedrockCount) * 100) : 100
+  const avgScoreSpread = spreadSamples > 0 ? Number((totalSpread / spreadSamples).toFixed(1)) : 0
+  const avgCostPerAttemptUsd =
+    totalAuditedAttempts > 0 ? Number((totalSpendUsd / totalAuditedAttempts).toFixed(5)) : 0.0035
+  // 40 learners × 25 Socratic explanations / month = 1,000 graded responses
+  const projectedClassMonthlyUsd = Number((avgCostPerAttemptUsd * 1000).toFixed(2))
+
+  const models: ModelCalibrationStat[] = Array.from(modelMap.values())
+    .map((m) => ({
+      modelId: m.modelId,
+      modelLabel: m.modelLabel,
+      invocations: m.invocations,
+      markerCount: m.markerCount,
+      reviewerCount: m.reviewerCount,
+      finaliserCount: m.finaliserCount,
+      avgScore: m.invocations > 0 ? Math.round(m.scoreSum / m.invocations) : 0,
+      avgLatencyMs: m.latencySamples > 0 ? Math.round(m.latencySum / m.latencySamples) : 0,
+      fallbackCount: m.fallbackCount,
+    }))
+    .sort((a, b) => b.invocations - a.invocations)
+
+  return {
+    totalAuditedAttempts,
+    unanimousCount,
+    adjustedCount,
+    heuristicCount,
+    agreementRatePct,
+    avgScoreSpread,
+    totalSpendUsd: Number(totalSpendUsd.toFixed(5)),
+    avgCostPerAttemptUsd,
+    projectedClassMonthlyUsd,
+    models,
+    recentAudits,
   }
 }

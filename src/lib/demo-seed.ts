@@ -18,6 +18,14 @@ export const DEMO_ACCOUNTS = {
     schoolName: 'Khayelitsha Secondary School',
     homeLanguage: 'isiZulu / English',
   },
+  admin: {
+    email: 'siphiwe.admin@socraticmatric.demo',
+    password: 'DemoMatric2027!Admin',
+    displayName: 'Dr. Siphiwe Mkhize',
+    role: 'admin' as UserRole,
+    schoolName: 'Metro East Education District',
+    homeLanguage: 'isiXhosa / English',
+  },
 } as const
 
 const COHORT_PEERS = [
@@ -227,6 +235,7 @@ async function ensureAuthUser(email: string, password: string, name: string): Pr
 export async function ensureDemoEnvironmentSeeded(): Promise<{
   learnerId: string
   teacherId: string
+  adminId: string
 }> {
   const adminDb = getServerAdminDataClient()
 
@@ -239,6 +248,11 @@ export async function ensureDemoEnvironmentSeeded(): Promise<{
     DEMO_ACCOUNTS.teacher.email,
     DEMO_ACCOUNTS.teacher.password,
     DEMO_ACCOUNTS.teacher.displayName
+  )
+  const adminId = await ensureAuthUser(
+    DEMO_ACCOUNTS.admin.email,
+    DEMO_ACCOUNTS.admin.password,
+    DEMO_ACCOUNTS.admin.displayName
   )
 
   await adminDb.from('user_profiles').upsert(
@@ -257,6 +271,14 @@ export async function ensureDemoEnvironmentSeeded(): Promise<{
         role: 'teacher',
         school_name: DEMO_ACCOUNTS.teacher.schoolName,
         home_language: DEMO_ACCOUNTS.teacher.homeLanguage,
+        grade: 12,
+      },
+      {
+        id: adminId,
+        display_name: DEMO_ACCOUNTS.admin.displayName,
+        role: 'admin',
+        school_name: DEMO_ACCOUNTS.admin.schoolName,
+        home_language: DEMO_ACCOUNTS.admin.homeLanguage,
         grade: 12,
       },
     ],
@@ -406,5 +428,5 @@ export async function ensureDemoEnvironmentSeeded(): Promise<{
     }
   }
 
-  return { learnerId, teacherId }
+  return { learnerId, teacherId, adminId }
 }

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { computeCohortAnalytics } from '@/lib/analytics'
+import { computeAdminCalibrationReport, computeCohortAnalytics } from '@/lib/analytics'
 import {
   evaluateHeuristicFallback,
   masteryStatusFromScore,
   selectPanelRotation,
 } from '@/lib/bedrock-panel'
+import { splitMathSegments } from '@/components/MathText'
 import { buildShuffledQuiz, gradeQuizSubmission, NSC_QUIZ_BANK } from '@/lib/nsc-quiz-bank'
 import { MAX_HANDWRITING_BYTES, validateHandwritingFile } from '@/lib/s3-storage'
 import type { CurriculumObjective, CurriculumTopic, DialogAttempt, UserProfile } from '@/lib/types'
@@ -186,5 +187,84 @@ describe('Timed NSC Exam Self-Check Quiz Engine', () => {
     expect(graded.totalQuestions).toBe(2)
     expect(graded.score).toBe(50)
     expect(graded.weakTopics).toEqual([sample2.topicTitle])
+  })
+})
+
+describe('KaTeX Math Segmenter & Admin Calibration Report', () => {
+  it('parses digit-leading inline LaTeX like $0 < x < 1$ and $90^\\circ$', () => {
+    const segs = splitMathSegments('Check $0 < x < 1$ and $90^\\circ$ for convergence.')
+    const inlines = segs.filter((s) => s.type === 'inline').map((s) => s.value)
+    expect(inlines).toEqual(['0 < x < 1', '90^\\circ'])
+  })
+
+  it('computes inter-model agreement, seat balance, and class monthly cost', () => {
+    const attempt: DialogAttempt = {
+      id: 1,
+      owner_id: 'u1',
+      objective_id: SAMPLE_OBJECTIVE.id,
+      learner_response: 'Test',
+      handwriting_s3_key: null,
+      overall_score: 85,
+      concept_coverage: 90,
+      reasoning_depth: 80,
+      mastery_status: 'mastered',
+      demonstrated_concepts: [],
+      missing_concepts: [],
+      detected_misconceptions: [],
+      efal_fairness_note: 'Fair',
+      learner_feedback: 'Good',
+      socratic_followup: 'Why?',
+      panel_audit: {
+        mode: 'bedrock_three_stage',
+        region: 'us-east-1',
+        rotationSeed: 'abc',
+        usedHandwritingImage: false,
+        agreement: 'adjusted_after_review',
+        estimatedCostUsd: 0.005,
+        stages: [
+          {
+            role: 'marker',
+            modelId: 'us.amazon.nova-2-lite-v1:0',
+            modelLabel: 'Amazon Nova 2 Lite',
+            score: 90,
+            verdict: 'mastered',
+            rationale: 'ok',
+            latencyMs: 1200,
+            status: 'ok',
+          },
+          {
+            role: 'reviewer',
+            modelId: 'us.mistral.pixtral-large-2502-v1:0',
+            modelLabel: 'Mistral Pixtral Large 25.02',
+            score: 80,
+            verdict: 'adjust_down',
+            rationale: 'ok',
+            latencyMs: 2100,
+            status: 'ok',
+          },
+          {
+            role: 'finaliser',
+            modelId: 'us.amazon.nova-pro-v1:0',
+            modelLabel: 'Amazon Nova Pro',
+            score: 85,
+            verdict: 'mastered',
+            rationale: 'ok',
+            latencyMs: 1500,
+            status: 'ok',
+          },
+        ],
+      },
+      created_at: new Date().toISOString(),
+    }
+
+    const report = computeAdminCalibrationReport({
+      attempts: [attempt],
+      objectives: [SAMPLE_OBJECTIVE],
+    })
+    expect(report.totalAuditedAttempts).toBe(1)
+    expect(report.adjustedCount).toBe(1)
+    expect(report.avgScoreSpread).toBe(10)
+    expect(report.models).toHaveLength(3)
+    expect(report.projectedClassMonthlyUsd).toBe(5)
   })
 })

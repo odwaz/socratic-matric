@@ -1,9 +1,11 @@
 import { DEMO_ACCOUNTS, ensureDemoEnvironmentSeeded } from '@/lib/demo-seed'
+import type { UserRole } from '@/lib/types'
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json().catch(() => ({}))) as { role?: 'learner' | 'teacher' }
-    const role = body.role === 'teacher' ? 'teacher' : 'learner'
+    const body = (await request.json().catch(() => ({}))) as { role?: UserRole }
+    const role: UserRole =
+      body.role === 'teacher' ? 'teacher' : body.role === 'admin' ? 'admin' : 'learner'
     await ensureDemoEnvironmentSeeded()
     const account = DEMO_ACCOUNTS[role]
     return Response.json({

@@ -2,24 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  AlertTriangle,
-  Award,
-  BookOpen,
   Camera,
-  CheckCircle2,
+  Check,
   ChevronDown,
   ChevronUp,
-  Clock,
-  HelpCircle,
-  Layers,
   Loader2,
   Lock,
-  MessageSquare,
   Send,
-  ShieldCheck,
   Sparkles,
-  Timer,
-  TrendingUp,
   Unlock,
   Volume2,
   VolumeX,
@@ -40,6 +30,8 @@ import { MathText } from './MathText'
 import { NscQuickQuiz } from './NscQuickQuiz'
 
 interface LearnerWorkspaceProps {
+  activeView: 'studio' | 'quiz' | 'progress'
+  onChangeView: (view: 'studio' | 'quiz' | 'progress') => void
   profile: UserProfile
   topics: CurriculumTopic[]
   objectives: CurriculumObjective[]
@@ -51,20 +43,22 @@ interface LearnerWorkspaceProps {
 
 const SAMPLE_RESPONSES: Record<string, { label: string; text: string }> = {
   'obj-phys-vpm-top': {
-    label: 'Try EFAL Sample (Contains Common Misconception)',
+    label: 'Insert sample EFAL answer',
     text: 'At the highest point the ball stops moving so its velocity is 0 m/s, and because it stopped for that second the acceleration is also zero until gravity starts pulling it down again.',
   },
   'obj-math-conv-geom': {
-    label: 'Try EFAL Sample (Strong Conceptual Answer)',
+    label: 'Insert sample EFAL answer',
     text: 'Even though there are infinite terms, if the common ratio r is strictly between -1 and 1, each new term gets smaller and closer to zero so the total sum settles near a/(1-r). If r is 1 you keep adding the same number forever so it grows to infinity.',
   },
   'obj-phys-impulse-airbag': {
-    label: 'Try EFAL Sample (Airbag Physics)',
+    label: 'Insert sample EFAL answer',
     text: 'During the crash the driver still goes from moving fast to zero speed, so the change in momentum stays the same. The airbag makes the stopping time longer, and because F_net = delta p / delta t, increasing time makes the net force on the driver smaller.',
   },
 }
 
 export function LearnerWorkspace({
+  activeView,
+  onChangeView,
   profile,
   topics,
   objectives,
@@ -73,7 +67,6 @@ export function LearnerWorkspace({
   onAttemptCreated,
   onQuizCompleted,
 }: LearnerWorkspaceProps) {
-  const [sectionTab, setSectionTab] = useState<'studio' | 'quiz' | 'progress'>('studio')
   const [subjectFilter, setSubjectFilter] = useState<'All' | SubjectName>('All')
   const [unlockAllPreview, setUnlockAllPreview] = useState(false)
   const [selectedObjectiveId, setSelectedObjectiveId] = useState<string>(
@@ -88,7 +81,6 @@ export function LearnerWorkspace({
   const [showAuditTrail, setShowAuditTrail] = useState(true)
   const [speaking, setSpeaking] = useState(false)
 
-  // Socratic Study Coach state
   const [coachMessages, setCoachMessages] = useState<CoachMessage[]>([])
   const [coachInput, setCoachInput] = useState('')
   const [coachBusy, setCoachBusy] = useState(false)
@@ -112,7 +104,6 @@ export function LearnerWorkspace({
     return map
   }, [attempts])
 
-  // Progressive prerequisite unlocking: a topic with a prerequisite unlocks once >=1 objective in that prerequisite topic is mastered (>=80%)
   const unlockedTopicIds = useMemo(() => {
     const masteredTopics = new Set<string>()
     for (const obj of objectives) {
@@ -230,8 +221,7 @@ export function LearnerWorkspace({
       return
     }
     window.speechSynthesis.cancel()
-    const plain = text.replace(/\$/g, '')
-    const utter = new SpeechSynthesisUtterance(plain)
+    const utter = new SpeechSynthesisUtterance(text.replace(/\$/g, ''))
     utter.rate = 0.94
     utter.onend = () => setSpeaking(false)
     utter.onerror = () => setSpeaking(false)
@@ -244,7 +234,7 @@ export function LearnerWorkspace({
     if (!selectedObjective) return
     setSubmitError(null)
     if (responseText.trim().length < 10) {
-      setSubmitError('Write at least one full sentence explaining your thinking in your own words.')
+      setSubmitError('Write at least one full sentence explaining your reasoning in your own words.')
       return
     }
 
@@ -257,10 +247,7 @@ export function LearnerWorkspace({
         formData.append('handwritingPhoto', photoFile)
       }
 
-      const res = await fetch('/api/evaluate', {
-        method: 'POST',
-        body: formData,
-      })
+      const res = await fetch('/api/evaluate', { method: 'POST', body: formData })
       const payload = (await res.json()) as { attempt?: DialogAttempt; error?: string }
       if (!res.ok || !payload.attempt) {
         setSubmitError(payload.error || 'Could not grade response. Please try again.')
@@ -271,7 +258,7 @@ export function LearnerWorkspace({
       clearPhoto()
       setShowAuditTrail(true)
     } catch {
-      setSubmitError('Network error while contacting the Amazon Bedrock grading panel.')
+      setSubmitError('Network error while grading your response.')
     } finally {
       setSubmitting(false)
     }
@@ -300,696 +287,541 @@ export function LearnerWorkspace({
     }
   }
 
+  if (activeView === 'quiz') {
+    return (
+      <NscQuickQuiz
+        onQuizCompleted={onQuizCompleted}
+        onJumpToTopic={(topicId) => {
+          setUnlockAllPreview(true)
+          const firstObj = objectives.find((o) => o.topic_id === topicId)
+          if (firstObj) setSelectedObjectiveId(firstObj.id)
+          onChangeView('studio')
+        }}
+      />
+    )
+  }
+
+  if (activeView === 'progress') {
+    return (
+      <MasteryTrendChart
+        attempts={attempts}
+        objectives={objectives}
+        quizSessions={quizSessions}
+        onSelectObjective={(objectiveId) => {
+          setUnlockAllPreview(true)
+          setSelectedObjectiveId(objectiveId)
+          onChangeView('studio')
+        }}
+      />
+    )
+  }
+
   const sampleForObjective = selectedObjective ? SAMPLE_RESPONSES[selectedObjective.id] : undefined
 
   return (
-    <div className="space-y-6">
-      {/* Top Mastery Summary Strip */}
-      <div className="grid gap-3 sm:grid-cols-4">
-        <MetricCard
-          label="CAPS Objectives Mastered"
-          value={`${masteredCount} / ${objectives.length}`}
-          sub="80%+ conceptual mastery"
-          accent="emerald"
-        />
-        <MetricCard
-          label="Average Mastery Score"
-          value={avgScore > 0 ? `${avgScore}%` : '—'}
-          sub="Across attempted objectives"
-          accent="amber"
-        />
-        <MetricCard
-          label="Socratic & Quiz Drills"
-          value={`${attempts.length} · ${quizSessions.length}`}
-          sub="Dialogs graded · Timed quizzes"
-          accent="slate"
-        />
-        <MetricCard
-          label="EFAL Profile"
-          value={profile.home_language.split(' ')[0]}
-          sub="Conceptual meaning > grammar"
-          accent="emerald"
-        />
-      </div>
+    <div className="space-y-8">
+      {/* Calm Page Masthead + Inline Metrics */}
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E4DDD0] pb-5">
+        <div>
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#B86B1A]">
+            Grade 12 CAPS · {profile.home_language}
+          </p>
+          <h1 className="mt-1 font-editorial text-3xl font-medium text-[#11241E]">
+            Socratic Study Studio
+          </h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-6 font-mono text-xs">
+          <div>
+            <span className="text-[#6B7873]">Mastered </span>
+            <strong className="text-[#154D38]">
+              {masteredCount}/{objectives.length}
+            </strong>
+          </div>
+          <div>
+            <span className="text-[#6B7873]">Avg </span>
+            <strong className="text-[#11241E]">{avgScore > 0 ? `${avgScore}%` : '—'}</strong>
+          </div>
+          <div>
+            <span className="text-[#6B7873]">Drills </span>
+            <strong className="text-[#11241E]">{quizSessions.length}</strong>
+          </div>
+        </div>
+      </header>
 
-      {/* Learner Sub-Navigation Bar */}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
-        <button
-          type="button"
-          onClick={() => setSectionTab('studio')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
-            sectionTab === 'studio'
-              ? 'bg-emerald-800 text-white shadow-sm'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-          }`}
-        >
-          <BookOpen className="h-4 w-4" />
-          Socratic Dialog Studio
-        </button>
-        <button
-          type="button"
-          onClick={() => setSectionTab('quiz')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
-            sectionTab === 'quiz'
-              ? 'bg-emerald-800 text-white shadow-sm'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-          }`}
-        >
-          <Timer className="h-4 w-4" />
-          Timed NSC Quick Quiz
-          {quizSessions.length > 0 && (
-            <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px]">
-              {quizSessions.length}
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={() => setSectionTab('progress')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
-            sectionTab === 'progress'
-              ? 'bg-emerald-800 text-white shadow-sm'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-          }`}
-        >
-          <TrendingUp className="h-4 w-4" />
-          Progress Trend &amp; History
-        </button>
-      </div>
-
-      {sectionTab === 'quiz' ? (
-        <NscQuickQuiz
-          onQuizCompleted={onQuizCompleted}
-          onJumpToTopic={(topicId) => {
-            setUnlockAllPreview(true)
-            const firstObj = objectives.find((o) => o.topic_id === topicId)
-            if (firstObj) setSelectedObjectiveId(firstObj.id)
-            setSectionTab('studio')
-          }}
-        />
-      ) : sectionTab === 'progress' ? (
-        <MasteryTrendChart
-          attempts={attempts}
-          objectives={objectives}
-          quizSessions={quizSessions}
-          onSelectObjective={(objectiveId) => {
-            setUnlockAllPreview(true)
-            setSelectedObjectiveId(objectiveId)
-            setSectionTab('studio')
-          }}
-        />
-      ) : (
-        <div className="grid gap-6 lg:grid-cols-12">
-          {/* Left Sidebar: CAPS Mastery Roadmap with Prerequisite Unlocking */}
-          <aside className="space-y-4 lg:col-span-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                  <BookOpen className="h-4 w-4 text-emerald-700" />
-                  Grade 12 CAPS Roadmap
-                </h2>
+      <div className="grid gap-8 lg:grid-cols-12">
+        {/* Left Column: Clean Curriculum Index */}
+        <aside className="space-y-4 lg:col-span-4">
+          <div className="flex items-center justify-between">
+            <div className="flex gap-3 text-xs font-semibold">
+              {(['All', 'Mathematics', 'Physical Sciences'] as const).map((subj) => (
                 <button
+                  key={subj}
                   type="button"
-                  onClick={() => setUnlockAllPreview((v) => !v)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-semibold text-slate-600 hover:bg-slate-50"
-                  title="Toggle prerequisite gating for exploring locked topics"
+                  onClick={() => setSubjectFilter(subj)}
+                  className={`pb-1 transition ${
+                    subjectFilter === subj
+                      ? 'border-b-2 border-[#154D38] text-[#11241E]'
+                      : 'text-[#6B7873] hover:text-[#11241E]'
+                  }`}
                 >
-                  {unlockAllPreview ? (
-                    <>
-                      <Unlock className="h-3 w-3 text-emerald-700" /> All Open
-                    </>
-                  ) : (
-                    <>
-                      <Lock className="h-3 w-3 text-amber-600" /> Mastery Gate
-                    </>
-                  )}
+                  {subj === 'Physical Sciences' ? 'Physics/Chem' : subj}
                 </button>
-              </div>
+              ))}
+            </div>
 
-              <div className="mt-3 flex gap-1.5">
-                {(['All', 'Mathematics', 'Physical Sciences'] as const).map((subj) => (
+            <button
+              type="button"
+              onClick={() => setUnlockAllPreview((v) => !v)}
+              className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-[#55625D] hover:text-[#11241E]"
+            >
+              {unlockAllPreview ? (
+                <>
+                  <Unlock className="h-3 w-3 text-[#154D38]" /> All Open
+                </>
+              ) : (
+                <>
+                  <Lock className="h-3 w-3 text-[#B86B1A]" /> Gated
+                </>
+              )}
+            </button>
+          </div>
+
+          <div className="max-h-[74vh] space-y-5 overflow-y-auto pr-1">
+            {filteredTopics.map((topic) => {
+              const topicObjectives = objectives
+                .filter((o) => o.topic_id === topic.id)
+                .sort((a, b) => a.sort_order - b.sort_order)
+              const isUnlocked = unlockedTopicIds.has(topic.id)
+              const prereqTopic = topic.prerequisite_topic_id
+                ? topicById.get(topic.prerequisite_topic_id)
+                : null
+
+              return (
+                <div key={topic.id}>
+                  <div className="mb-1.5 flex items-baseline justify-between border-b border-[#E4DDD0] pb-1">
+                    <span className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#55625D]">
+                      {!isUnlocked && <Lock className="h-3 w-3 text-[#B86B1A]" />}
+                      {topic.title}
+                    </span>
+                    <span className="font-mono text-[10px] text-[#9AA6A1]">{topic.caps_code}</span>
+                  </div>
+
+                  {!isUnlocked && prereqTopic && (
+                    <div className="mb-1.5 bg-[#FAF5EA] px-2.5 py-1.5 text-[11px] text-[#7D4B12]">
+                      Master 1 objective in <strong>{prereqTopic.title}</strong> to unlock, or{' '}
+                      <button
+                        type="button"
+                        onClick={() => setUnlockAllPreview(true)}
+                        className="font-semibold underline"
+                      >
+                        open all
+                      </button>
+                      .
+                    </div>
+                  )}
+
+                  <div className="divide-y divide-[#ECE6DA] border border-[#E4DDD0] bg-[#FDFCF9]">
+                    {topicObjectives.map((obj) => {
+                      const best = bestScoreByObjective.get(obj.id)
+                      const isSelected = selectedObjective?.id === obj.id
+                      return (
+                        <button
+                          key={obj.id}
+                          type="button"
+                          disabled={!isUnlocked}
+                          onClick={() => {
+                            setSelectedObjectiveId(obj.id)
+                            setSubmitError(null)
+                          }}
+                          className={`block w-full px-3.5 py-3 text-left transition ${
+                            !isUnlocked
+                              ? 'cursor-not-allowed opacity-50'
+                              : isSelected
+                                ? 'border-l-2 border-l-[#154D38] bg-[#F1F6F3]'
+                                : 'hover:bg-[#F9F7F2]'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="text-xs font-semibold leading-snug text-[#11241E]">
+                              {obj.title}
+                            </span>
+                            <ScoreTag score={best?.overall_score ?? null} locked={!isUnlocked} />
+                          </div>
+                          <div className="mt-1 flex items-center gap-2 font-mono text-[10px] text-[#83908B]">
+                            <span className="capitalize">{obj.bloom_level}</span>
+                            {obj.authored_by && <span className="text-[#154D38]">· Custom</span>}
+                          </div>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </aside>
+
+        {/* Right Column: Editorial Paper Study Sheet */}
+        <section className="space-y-6 lg:col-span-8">
+          {selectedObjective && (
+            <>
+              <article className="border border-[#DDD5C5] bg-[#FDFCF9] p-6 sm:p-8">
+                {/* Metadata Line */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ECE6DA] pb-3">
+                  <div className="flex flex-wrap items-center gap-2.5 font-mono text-[11px] uppercase tracking-wider text-[#55625D]">
+                    <span className="font-semibold text-[#154D38]">{selectedTopic?.subject}</span>
+                    <span>·</span>
+                    <span>{selectedTopic?.caps_code}</span>
+                    <span>·</span>
+                    <span>Bloom: {selectedObjective.bloom_level}</span>
+                  </div>
                   <button
-                    key={subj}
                     type="button"
-                    onClick={() => setSubjectFilter(subj)}
-                    className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
-                      subjectFilter === subj
-                        ? 'bg-emerald-800 text-white'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
+                    onClick={() => toggleReadAloud(selectedObjective.socratic_prompt)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4C5954] hover:text-[#11241E]"
                   >
-                    {subj === 'Physical Sciences' ? 'Physics/Chem' : subj}
+                    {speaking ? (
+                      <VolumeX className="h-3.5 w-3.5 text-[#9F2B2B]" />
+                    ) : (
+                      <Volume2 className="h-3.5 w-3.5 text-[#154D38]" />
+                    )}
+                    {speaking ? 'Stop reading' : 'Read aloud'}
                   </button>
-                ))}
-              </div>
+                </div>
 
-              <div className="mt-4 max-h-[68vh] space-y-4 overflow-y-auto pr-1">
-                {filteredTopics.map((topic) => {
-                  const topicObjectives = objectives
-                    .filter((o) => o.topic_id === topic.id)
-                    .sort((a, b) => a.sort_order - b.sort_order)
-                  const isUnlocked = unlockedTopicIds.has(topic.id)
-                  const prereqTopic = topic.prerequisite_topic_id
-                    ? topicById.get(topic.prerequisite_topic_id)
-                    : null
+                <h2 className="mt-4 font-editorial text-2xl font-medium text-[#11241E]">
+                  {selectedObjective.title}
+                </h2>
 
-                  return (
-                    <div key={topic.id} className="space-y-1.5">
-                      <div className="flex items-center justify-between px-1">
-                        <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                          {!isUnlocked && <Lock className="h-3 w-3 text-amber-600" />}
-                          {topic.subject === 'Mathematics' ? 'Maths' : 'Phys Sci'} · {topic.title}
-                        </span>
-                        <span className="font-mono text-[10px] text-slate-400">{topic.caps_code}</span>
+                {/* Socratic Prompt Blockquote */}
+                <blockquote className="mt-4 border-l-2 border-[#154D38] bg-[#F6F3EC] px-5 py-4 font-editorial text-lg leading-relaxed text-[#141D1A]">
+                  <MathText text={selectedObjective.socratic_prompt} />
+                </blockquote>
+
+                {/* Learner Response Composer */}
+                <form onSubmit={handleEvaluate} className="mt-6 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#55625D]">
+                      Your explanation (own words — grammar is never penalised)
+                    </label>
+                    {sampleForObjective && (
+                      <button
+                        type="button"
+                        onClick={() => setResponseText(sampleForObjective.text)}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#B86B1A] underline decoration-[#B86B1A]/40 underline-offset-4 hover:decoration-[#B86B1A]"
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        {sampleForObjective.label}
+                      </button>
+                    )}
+                  </div>
+
+                  <textarea
+                    rows={4}
+                    value={responseText}
+                    onChange={(e) => setResponseText(e.target.value)}
+                    placeholder="Explain the reasoning step by step..."
+                    className="w-full border border-[#D7CFC0] bg-white p-4 text-sm leading-relaxed text-[#141D1A] outline-none focus:border-[#154D38]"
+                  />
+
+                  {photoPreview && (
+                    <div className="inline-flex items-center gap-3 border border-[#E4DDD0] bg-[#F6F3EC] p-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={photoPreview} alt="Handwritten working" className="h-12 w-12 object-cover" />
+                      <div className="pr-2 text-xs">
+                        <div className="font-semibold text-[#11241E]">{photoFile?.name}</div>
+                        <div className="text-[11px] text-[#55625D]">Attached for vision grading</div>
                       </div>
+                      <button
+                        type="button"
+                        onClick={clearPhoto}
+                        className="p-1 text-[#55625D] hover:text-[#11241E]"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
 
-                      {!isUnlocked && prereqTopic && (
-                        <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-[11px] text-amber-900">
-                          Master 1 objective in <strong>{prereqTopic.title}</strong> to unlock, or click{' '}
-                          <button
-                            type="button"
-                            onClick={() => setUnlockAllPreview(true)}
-                            className="font-bold underline"
-                          >
-                            All Open
-                          </button>
-                          .
-                        </div>
-                      )}
+                  {submitError && (
+                    <div className="border-l-2 border-[#9F2B2B] bg-[#FAF0EE] px-4 py-2.5 text-xs text-[#7D2222]">
+                      {submitError}
+                    </div>
+                  )}
 
-                      {topicObjectives.map((obj) => {
-                        const best = bestScoreByObjective.get(obj.id)
-                        const isSelected = selectedObjective?.id === obj.id
-                        return (
-                          <button
-                            key={obj.id}
-                            type="button"
-                            disabled={!isUnlocked}
-                            onClick={() => {
-                              setSelectedObjectiveId(obj.id)
-                              setSubmitError(null)
-                            }}
-                            className={`w-full rounded-xl border p-3 text-left transition ${
-                              !isUnlocked
-                                ? 'cursor-not-allowed border-slate-200 bg-slate-50/80 opacity-60'
-                                : isSelected
-                                  ? 'border-emerald-700 bg-emerald-50/70 ring-1 ring-emerald-700/20'
-                                  : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                  {submitting && (
+                    <div className="border border-[#D7CFC0] bg-[#F6F3EC] p-4">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-[#11241E]">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#154D38]" />
+                        Evaluating across three rotating Bedrock assessors...
+                      </div>
+                      <div className="mt-2.5 grid gap-2 sm:grid-cols-3">
+                        {['1 · Marker', '2 · EFAL Reviewer', '3 · Finaliser'].map((label, idx) => (
+                          <div
+                            key={label}
+                            className={`border px-3 py-1.5 font-mono text-[11px] ${
+                              gradingStep >= idx
+                                ? 'border-[#154D38] bg-[#154D38] text-[#FDFCF9]'
+                                : 'border-[#E4DDD0] bg-white text-[#83908B]'
                             }`}
                           >
-                            <div className="flex items-start justify-between gap-2">
-                              <span className="text-xs font-semibold leading-snug text-slate-900">
-                                {obj.title}
-                              </span>
-                              <MasteryBadge score={best?.overall_score ?? null} locked={!isUnlocked} />
-                            </div>
-                            <div className="mt-1.5 flex items-center gap-2 text-[11px] text-slate-500">
-                              <span className="rounded bg-slate-100 px-1.5 py-0.5 capitalize">
-                                Bloom: {obj.bloom_level}
-                              </span>
-                              {obj.authored_by && (
-                                <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-900">
-                                  Teacher Custom
-                                </span>
-                              )}
-                              {best && <span>Best: {best.overall_score}%</span>}
-                            </div>
-                          </button>
-                        )
-                      })}
+                            {label}
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  )
-                })}
-              </div>
-            </div>
-          </aside>
+                  )}
 
-          {/* Main Right Panel: Socratic Dialog Studio */}
-          <section className="space-y-5 lg:col-span-8">
-            {selectedObjective && (
-              <>
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-900">
-                        {selectedTopic?.subject}
-                      </span>
-                      <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold capitalize text-amber-900">
-                        Bloom&apos;s: {selectedObjective.bloom_level}
-                      </span>
-                      <span className="font-mono text-xs text-slate-400">{selectedTopic?.caps_code}</span>
+                  {/* Clean Action Bar with Subtle Optional Photo Trigger */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <div>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        capture="environment"
+                        onChange={handlePhotoChange}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#55625D] hover:text-[#11241E]"
+                      >
+                        <Camera className="h-4 w-4 text-[#154D38]" />
+                        {photoFile ? 'Change working photo' : 'Attach handwritten working (optional)'}
+                      </button>
                     </div>
 
                     <button
-                      type="button"
-                      onClick={() => toggleReadAloud(selectedObjective.socratic_prompt)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-                      title="Read prompt aloud (EFAL accessibility)"
+                      type="submit"
+                      disabled={submitting}
+                      className="inline-flex items-center gap-2 bg-[#11241E] px-5 py-2.5 text-xs font-semibold text-[#FDFCF9] transition hover:bg-[#154D38] disabled:opacity-60"
                     >
-                      {speaking ? (
-                        <VolumeX className="h-3.5 w-3.5 text-rose-600" />
-                      ) : (
-                        <Volume2 className="h-3.5 w-3.5 text-emerald-700" />
-                      )}
-                      {speaking ? 'Stop Audio' : 'Read Aloud'}
+                      {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                      {submitting ? 'Evaluating...' : 'Submit Explanation'}
                     </button>
                   </div>
+                </form>
+              </article>
 
-                  <h2 className="mt-3 text-xl font-bold text-slate-900">{selectedObjective.title}</h2>
-                  <p className="mt-1 text-xs text-slate-500">
-                    <MathText text={selectedObjective.description} />
-                  </p>
-
-                  <div className="mt-4 rounded-xl border border-emerald-900/15 bg-gradient-to-br from-emerald-50/80 to-amber-50/40 p-4">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-900">
-                      Socratic Dialog Question
-                    </div>
-                    <p className="mt-1.5 text-sm font-medium leading-relaxed text-slate-900 sm:text-base">
-                      “<MathText text={selectedObjective.socratic_prompt} />”
-                    </p>
-                  </div>
-
-                  <form onSubmit={handleEvaluate} className="mt-5 space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <label className="text-xs font-bold uppercase tracking-wide text-slate-600">
-                        Explain in your own words (grammar is never penalised)
-                      </label>
-                      {sampleForObjective && (
-                        <button
-                          type="button"
-                          onClick={() => setResponseText(sampleForObjective.text)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900 ring-1 ring-amber-200 transition hover:bg-amber-100"
-                        >
-                          <Sparkles className="h-3 w-3" />
-                          {sampleForObjective.label}
-                        </button>
-                      )}
-                    </div>
-
-                    <textarea
-                      rows={4}
-                      value={responseText}
-                      onChange={(e) => setResponseText(e.target.value)}
-                      placeholder="Write your reasoning clearly step by step — explain WHY, not just the final formula..."
-                      className="w-full rounded-xl border border-slate-300 p-3.5 text-sm leading-relaxed outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15"
-                    />
-
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-4 py-3">
-                      <div className="flex items-center gap-2.5">
-                        <Camera className="h-4 w-4 text-slate-500" />
-                        <div className="text-xs">
-                          <span className="font-semibold text-slate-800">
-                            Optional: Attach handwritten working photo
-                          </span>
-                          <p className="text-[11px] text-slate-500">
-                            Inspected alongside your text by our multimodal Bedrock models (max 5 MB).
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <input
-                          ref={fileInputRef}
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp"
-                          capture="environment"
-                          onChange={handlePhotoChange}
-                          className="hidden"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => fileInputRef.current?.click()}
-                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                        >
-                          {photoFile ? 'Change Photo' : 'Upload / Snap Photo'}
-                        </button>
-                      </div>
-                    </div>
-
-                    {photoPreview && (
-                      <div className="relative inline-flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-2">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={photoPreview}
-                          alt="Handwritten working preview"
-                          className="h-16 w-16 rounded-lg object-cover"
-                        />
-                        <div className="pr-6 text-xs">
-                          <div className="font-semibold text-slate-800">{photoFile?.name}</div>
-                          <div className="text-slate-500">Ready for multimodal Bedrock vision grading</div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={clearPhoto}
-                          className="absolute right-2 top-2 rounded-full bg-slate-100 p-1 text-slate-500 hover:text-slate-900"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    )}
-
-                    {submitError && (
-                      <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-800">
-                        {submitError}
-                      </div>
-                    )}
-
-                    {submitting && (
-                      <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
-                        <div className="flex items-center gap-2 text-xs font-bold text-emerald-950">
-                          <Loader2 className="h-4 w-4 animate-spin text-emerald-700" />
-                          Running Rotating 3-Model Amazon Bedrock Consensus Panel...
-                        </div>
-                        <div className="mt-3 grid gap-2 sm:grid-cols-3">
-                          {[
-                            'Stage 1 · Initial CAPS Marker',
-                            'Stage 2 · EFAL Bias Reviewer',
-                            'Stage 3 · Finaliser & Socratic Prompt',
-                          ].map((label, idx) => (
-                            <div
-                              key={label}
-                              className={`rounded-lg px-3 py-2 text-[11px] font-semibold transition ${
-                                gradingStep >= idx
-                                  ? 'bg-emerald-800 text-white'
-                                  : 'bg-white text-slate-400 ring-1 ring-slate-200'
-                              }`}
-                            >
-                              {label}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="flex items-center justify-end">
-                      <button
-                        type="submit"
-                        disabled={submitting}
-                        className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-900 disabled:opacity-60"
+              {/* Assessment Result Sheet */}
+              {latestAttempt && (
+                <article className="border border-[#DDD5C5] bg-[#FDFCF9] p-6 sm:p-8">
+                  <div className="flex flex-wrap items-baseline justify-between gap-4 border-b border-[#E4DDD0] pb-4">
+                    <div className="flex items-baseline gap-4">
+                      <span
+                        className={`font-mono text-3xl font-semibold ${
+                          latestAttempt.overall_score >= 80
+                            ? 'text-[#154D38]'
+                            : latestAttempt.overall_score >= 50
+                              ? 'text-[#B86B1A]'
+                              : 'text-[#9F2B2B]'
+                        }`}
                       >
-                        {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                        {submitting ? 'Auditing with 3 Bedrock Models...' : 'Submit for 3-Model Consensus Grading'}
-                      </button>
-                    </div>
-                  </form>
-                </div>
-
-                {latestAttempt && (
-                  <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`flex h-14 w-14 flex-col items-center justify-center rounded-2xl font-extrabold ${
-                            latestAttempt.overall_score >= 80
-                              ? 'bg-emerald-100 text-emerald-900'
-                              : latestAttempt.overall_score >= 50
-                                ? 'bg-amber-100 text-amber-900'
-                                : 'bg-rose-100 text-rose-900'
-                          }`}
-                        >
-                          <span className="text-lg leading-none">{latestAttempt.overall_score}%</span>
-                          <span className="mt-0.5 text-[9px] uppercase tracking-wider">Mastery</span>
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h3 className="text-base font-bold text-slate-900">
-                              {latestAttempt.mastery_status === 'mastered'
-                                ? 'Objective Mastered'
-                                : latestAttempt.mastery_status === 'developing'
-                                  ? 'Developing Understanding'
-                                  : 'Targeted Support Needed'}
-                            </h3>
-                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-                              Attempt #{objectiveAttempts.length}
-                            </span>
-                          </div>
-                          <div className="mt-1 flex flex-wrap gap-3 text-xs text-slate-500">
-                            <span>Concept Coverage: {latestAttempt.concept_coverage}%</span>
-                            <span>•</span>
-                            <span>Reasoning Depth: {latestAttempt.reasoning_depth}%</span>
-                            {latestAttempt.handwriting_s3_key && (
-                              <>
-                                <span>•</span>
-                                <span className="font-semibold text-emerald-700">Handwriting Photo Included</span>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900">
-                        <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
-                        {latestAttempt.panel_audit?.agreement === 'unanimous'
-                          ? '3-Model Consensus'
-                          : 'Adjusted After Review'}
-                      </div>
-                    </div>
-
-                    {latestAttempt.efal_fairness_note && (
-                      <div className="flex items-start gap-2.5 rounded-xl bg-sky-50 px-3.5 py-2.5 text-xs text-sky-950 ring-1 ring-sky-200/70">
-                        <Award className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" />
-                        <div>
-                          <span className="font-bold">EFAL Fairness Audit: </span>
-                          <MathText text={latestAttempt.efal_fairness_note} />
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="space-y-3">
-                      <p className="text-sm leading-relaxed text-slate-800">
-                        <MathText text={latestAttempt.learner_feedback} />
-                      </p>
-                      <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5">
-                        <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-amber-900">
-                          <HelpCircle className="h-3.5 w-3.5" />
-                          Socratic Next Question
-                        </div>
-                        <p className="mt-1 text-sm font-medium text-amber-950">
-                          <MathText text={latestAttempt.socratic_followup} />
+                        {latestAttempt.overall_score}%
+                      </span>
+                      <div>
+                        <h3 className="font-editorial text-xl font-medium text-[#11241E]">
+                          {latestAttempt.mastery_status === 'mastered'
+                            ? 'Objective Mastered'
+                            : latestAttempt.mastery_status === 'developing'
+                              ? 'Developing Understanding'
+                              : 'Targeted Support Needed'}
+                        </h3>
+                        <p className="font-mono text-[11px] text-[#6B7873]">
+                          Attempt #{objectiveAttempts.length} · Coverage {latestAttempt.concept_coverage}% · Depth{' '}
+                          {latestAttempt.reasoning_depth}%
                         </p>
                       </div>
                     </div>
+                    <span className="font-mono text-[11px] uppercase tracking-wider text-[#154D38]">
+                      {latestAttempt.panel_audit?.agreement === 'unanimous'
+                        ? '3-Model Unanimous'
+                        : 'Adjusted on Review'}
+                    </span>
+                  </div>
 
-                    {latestAttempt.detected_misconceptions?.length > 0 && (
-                      <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-4">
-                        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-rose-900">
-                          <AlertTriangle className="h-4 w-4 text-rose-600" />
-                          Detected CAPS Misconceptions
-                        </div>
-                        <ul className="mt-2 space-y-2">
-                          {latestAttempt.detected_misconceptions.map((m, i) => (
-                            <li key={`${m.code}-${i}`} className="text-xs text-rose-950">
-                              <span className="font-mono font-bold text-rose-700">[{m.code}]</span>{' '}
-                              <span className="font-semibold">{m.label}:</span> {m.evidence}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
+                  {/* Feedback & Socratic Follow-up */}
+                  <div className="mt-5 space-y-4">
+                    <p className="text-sm leading-relaxed text-[#24302C]">
+                      <MathText text={latestAttempt.learner_feedback} />
+                    </p>
+
+                    {latestAttempt.efal_fairness_note && (
+                      <p className="text-xs text-[#55625D]">
+                        <strong className="font-mono text-[10px] uppercase tracking-wider text-[#154D38]">
+                          EFAL Fairness Note:{' '}
+                        </strong>
+                        <MathText text={latestAttempt.efal_fairness_note} />
+                      </p>
                     )}
 
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="rounded-xl border border-slate-200 p-3.5">
-                        <div className="text-[11px] font-bold uppercase tracking-wide text-emerald-800">
-                          Demonstrated Concepts
-                        </div>
-                        <ul className="mt-2 space-y-1.5 text-xs text-slate-700">
-                          {(latestAttempt.demonstrated_concepts ?? []).length === 0 ? (
-                            <li className="text-slate-400">None clearly demonstrated yet.</li>
-                          ) : (
-                            latestAttempt.demonstrated_concepts.map((c, idx) => (
-                              <li key={idx} className="flex items-start gap-1.5">
-                                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                                <MathText text={c} />
-                              </li>
-                            ))
-                          )}
-                        </ul>
+                    <div className="border-l-2 border-[#B86B1A] bg-[#FAF5EA] px-4 py-3">
+                      <div className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#8C5011]">
+                        Think Deeper · Socratic Follow-up
                       </div>
-                      <div className="rounded-xl border border-slate-200 p-3.5">
-                        <div className="text-[11px] font-bold uppercase tracking-wide text-amber-800">
-                          Still Missing for Full NSC Credit
-                        </div>
-                        <ul className="mt-2 space-y-1.5 text-xs text-slate-700">
-                          {(latestAttempt.missing_concepts ?? []).length === 0 ? (
-                            <li className="font-medium text-emerald-700">All core CAPS concepts covered!</li>
-                          ) : (
-                            latestAttempt.missing_concepts.map((c, idx) => (
-                              <li key={idx} className="flex items-start gap-1.5">
-                                <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
-                                <MathText text={c} />
-                              </li>
-                            ))
-                          )}
-                        </ul>
-                      </div>
+                      <p className="mt-1 font-editorial text-base text-[#141D1A]">
+                        <MathText text={latestAttempt.socratic_followup} />
+                      </p>
                     </div>
+                  </div>
 
-                    {latestAttempt.panel_audit?.stages?.length > 0 && (
-                      <div className="rounded-xl border border-slate-200 bg-slate-50/70">
-                        <button
-                          type="button"
-                          onClick={() => setShowAuditTrail((v) => !v)}
-                          className="flex w-full items-center justify-between px-4 py-3 text-left"
-                        >
-                          <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
-                            <Layers className="h-4 w-4 text-emerald-700" />
-                            3-Model Amazon Bedrock Audit Trail
-                            <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] font-normal text-slate-500 ring-1 ring-slate-200">
-                              seed:{latestAttempt.panel_audit.rotationSeed} · ~$
-                              {latestAttempt.panel_audit.estimatedCostUsd?.toFixed(4) ?? '0.0030'}
-                            </span>
-                          </div>
-                          {showAuditTrail ? (
-                            <ChevronUp className="h-4 w-4 text-slate-500" />
-                          ) : (
-                            <ChevronDown className="h-4 w-4 text-slate-500" />
-                          )}
-                        </button>
+                  {/* Detected Misconceptions */}
+                  {latestAttempt.detected_misconceptions?.length > 0 && (
+                    <div className="mt-5 border-l-2 border-[#9F2B2B] bg-[#FAF0EE] px-4 py-3">
+                      <div className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#9F2B2B]">
+                        Detected CAPS Misconceptions
+                      </div>
+                      <ul className="mt-2 space-y-1.5 text-xs text-[#4A1C1C]">
+                        {latestAttempt.detected_misconceptions.map((m, i) => (
+                          <li key={`${m.code}-${i}`}>
+                            <span className="font-mono font-semibold">[{m.code}]</span>{' '}
+                            <strong>{m.label}:</strong> {m.evidence}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
 
-                        {showAuditTrail && (
-                          <div className="grid gap-3 border-t border-slate-200 p-4 sm:grid-cols-3">
-                            {latestAttempt.panel_audit.stages.map((st, idx) => (
-                              <div key={idx} className="rounded-lg border border-slate-200 bg-white p-3">
-                                <div className="flex items-center justify-between">
-                                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
-                                    {idx + 1}. {st.role}
-                                  </span>
-                                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-bold text-slate-900">
-                                    {st.score}%
-                                  </span>
-                                </div>
-                                <div className="mt-1 text-xs font-semibold text-slate-900">{st.modelLabel}</div>
-                                <p className="mt-1 text-[11px] leading-relaxed text-slate-600">{st.rationale}</p>
-                                <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
-                                  <span className="capitalize">{st.verdict.replace('_', ' ')}</span>
-                                  <span className="inline-flex items-center gap-0.5">
-                                    <Clock className="h-3 w-3" />
-                                    {st.latencyMs}ms
-                                  </span>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
+                  {/* Concepts Demonstrated vs Missing */}
+                  <div className="mt-5 grid gap-6 border-t border-[#ECE6DA] pt-5 sm:grid-cols-2">
+                    <div>
+                      <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#154D38]">
+                        Demonstrated Concepts
+                      </div>
+                      <ul className="mt-2 space-y-1.5 text-xs text-[#24302C]">
+                        {(latestAttempt.demonstrated_concepts ?? []).length === 0 ? (
+                          <li className="text-[#83908B]">None clearly shown yet.</li>
+                        ) : (
+                          latestAttempt.demonstrated_concepts.map((c, idx) => (
+                            <li key={idx} className="flex items-start gap-2">
+                              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#154D38]" />
+                              <MathText text={c} />
+                            </li>
+                          ))
                         )}
+                      </ul>
+                    </div>
+                    <div>
+                      <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#B86B1A]">
+                        Still Missing for Full Credit
                       </div>
-                    )}
+                      <ul className="mt-2 space-y-1.5 text-xs text-[#24302C]">
+                        {(latestAttempt.missing_concepts ?? []).length === 0 ? (
+                          <li className="font-medium text-[#154D38]">All core CAPS concepts covered.</li>
+                        ) : (
+                          latestAttempt.missing_concepts.map((c, idx) => (
+                            <li key={idx} className="flex items-start gap-2">
+                              <span className="mt-1.5 h-1 w-1 shrink-0 bg-[#B86B1A]" />
+                              <MathText text={c} />
+                            </li>
+                          ))
+                        )}
+                      </ul>
+                    </div>
+                  </div>
 
-                    <div className="rounded-xl border border-emerald-900/15 bg-white p-4">
-                      <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
-                        <MessageSquare className="h-4 w-4 text-emerald-700" />
-                        Socratic Study Coach (Ask for a hint — never spoils the answer)
-                      </div>
+                  {/* 3-Model Audit Trail Accordion */}
+                  {latestAttempt.panel_audit?.stages?.length > 0 && (
+                    <div className="mt-6 border-t border-[#E4DDD0] pt-4">
+                      <button
+                        type="button"
+                        onClick={() => setShowAuditTrail((v) => !v)}
+                        className="flex w-full items-center justify-between text-left"
+                      >
+                        <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#55625D]">
+                          3-Model Bedrock Audit Trail · seed:{latestAttempt.panel_audit.rotationSeed} · ~$
+                          {latestAttempt.panel_audit.estimatedCostUsd?.toFixed(4) ?? '0.0030'}
+                        </span>
+                        {showAuditTrail ? (
+                          <ChevronUp className="h-4 w-4 text-[#6B7873]" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4 text-[#6B7873]" />
+                        )}
+                      </button>
 
-                      {coachMessages.length > 0 && (
-                        <div className="mt-3 max-h-48 space-y-2 overflow-y-auto">
-                          {coachMessages.map((msg) => (
-                            <div
-                              key={msg.id}
-                              className={`rounded-xl px-3.5 py-2 text-xs leading-relaxed ${
-                                msg.sender === 'learner'
-                                  ? 'ml-8 bg-slate-100 text-slate-900'
-                                  : 'mr-8 bg-emerald-50 text-emerald-950 ring-1 ring-emerald-200/70'
-                              }`}
-                            >
-                              <span className="font-bold">
-                                {msg.sender === 'learner' ? 'You: ' : 'Coach: '}
-                              </span>
-                              <MathText text={msg.message} />
+                      {showAuditTrail && (
+                        <div className="mt-3 grid divide-y divide-[#E4DDD0] border border-[#E4DDD0] bg-[#F6F3EC]/60 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                          {latestAttempt.panel_audit.stages.map((st, idx) => (
+                            <div key={idx} className="p-3.5">
+                              <div className="flex items-baseline justify-between font-mono text-[10px] uppercase tracking-wider">
+                                <span className="font-semibold text-[#154D38]">
+                                  {idx + 1}. {st.role}
+                                </span>
+                                <span className="text-xs font-semibold text-[#11241E]">{st.score}%</span>
+                              </div>
+                              <div className="mt-1 text-xs font-semibold text-[#11241E]">{st.modelLabel}</div>
+                              <p className="mt-1 text-[11px] leading-relaxed text-[#55625D]">{st.rationale}</p>
+                              <div className="mt-2 font-mono text-[10px] text-[#83908B]">
+                                {st.verdict.replace('_', ' ')} · {st.latencyMs}ms
+                              </div>
                             </div>
                           ))}
                         </div>
                       )}
-
-                      <form onSubmit={handleAskCoach} className="mt-3 flex gap-2">
-                        <input
-                          type="text"
-                          value={coachInput}
-                          onChange={(e) => setCoachInput(e.target.value)}
-                          placeholder="Ask a follow-up question (e.g. 'Why isn't acceleration zero when it stops?')"
-                          className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:border-emerald-700"
-                        />
-                        <button
-                          type="submit"
-                          disabled={coachBusy || coachInput.trim().length < 3}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-                        >
-                          {coachBusy ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <Send className="h-3.5 w-3.5" />
-                          )}
-                          Ask
-                        </button>
-                      </form>
                     </div>
+                  )}
+
+                  {/* Socratic Study Coach Inline Thread */}
+                  <div className="mt-6 border-t border-[#E4DDD0] pt-5">
+                    <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#55625D]">
+                      Socratic Study Coach — Ask a follow-up question for a hint
+                    </div>
+
+                    {coachMessages.length > 0 && (
+                      <div className="mt-3 max-h-48 space-y-2 overflow-y-auto">
+                        {coachMessages.map((msg) => (
+                          <div
+                            key={msg.id}
+                            className={`px-3.5 py-2 text-xs leading-relaxed ${
+                              msg.sender === 'learner'
+                                ? 'ml-6 border-l-2 border-[#D7CFC0] bg-[#F6F3EC] text-[#141D1A]'
+                                : 'mr-6 border-l-2 border-[#154D38] bg-[#EEF5F1] text-[#11241E]'
+                            }`}
+                          >
+                            <span className="font-mono text-[10px] font-semibold uppercase">
+                              {msg.sender === 'learner' ? 'You: ' : 'Coach: '}
+                            </span>
+                            <MathText text={msg.message} />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <form onSubmit={handleAskCoach} className="mt-3 flex gap-2">
+                      <input
+                        type="text"
+                        value={coachInput}
+                        onChange={(e) => setCoachInput(e.target.value)}
+                        placeholder="e.g. Why isn't acceleration zero when velocity reaches zero?"
+                        className="flex-1 border border-[#D7CFC0] bg-white px-3 py-2 text-xs outline-none focus:border-[#154D38]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={coachBusy || coachInput.trim().length < 3}
+                        className="inline-flex items-center gap-1.5 bg-[#11241E] px-4 py-2 text-xs font-semibold text-[#FDFCF9] hover:bg-[#154D38] disabled:opacity-50"
+                      >
+                        {coachBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Ask'}
+                      </button>
+                    </form>
                   </div>
-                )}
-              </>
-            )}
-          </section>
-        </div>
-      )}
+                </article>
+              )}
+            </>
+          )}
+        </section>
+      </div>
     </div>
   )
 }
 
-function MetricCard({
-  label,
-  value,
-  sub,
-  accent,
-}: {
-  label: string
-  value: string
-  sub: string
-  accent: 'emerald' | 'amber' | 'slate'
-}) {
-  const color =
-    accent === 'emerald'
-      ? 'text-emerald-900'
-      : accent === 'amber'
-        ? 'text-amber-800'
-        : 'text-slate-900'
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</div>
-      <div className={`mt-1 text-2xl font-extrabold tracking-tight ${color}`}>{value}</div>
-      <div className="mt-0.5 text-[11px] text-slate-500">{sub}</div>
-    </div>
-  )
-}
-
-function MasteryBadge({ score, locked }: { score: number | null; locked?: boolean }) {
+function ScoreTag({ score, locked }: { score: number | null; locked?: boolean }) {
   if (locked) {
-    return (
-      <span className="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-        Locked
-      </span>
-    )
+    return <span className="font-mono text-[10px] uppercase text-[#9AA6A1]">Locked</span>
   }
   if (score === null) {
-    return (
-      <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
-        New
-      </span>
-    )
+    return <span className="font-mono text-[10px] text-[#9AA6A1]">—</span>
   }
-  if (score >= 80) {
-    return (
-      <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900">
-        Mastered
-      </span>
-    )
-  }
-  if (score >= 50) {
-    return (
-      <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
-        Developing
-      </span>
-    )
-  }
-  return (
-    <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-900">
-      Support
-    </span>
-  )
+  const color = score >= 80 ? 'text-[#154D38]' : score >= 50 ? 'text-[#B86B1A]' : 'text-[#9F2B2B]'
+  return <span className={`font-mono text-xs font-semibold ${color}`}>{score}%</span>
 }

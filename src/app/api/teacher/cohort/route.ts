@@ -10,7 +10,7 @@ export async function GET() {
     }
 
     const profile = await getServerUserProfile(sessionCtx.user.id)
-    if (!profile || profile.role !== 'teacher') {
+    if (!profile || (profile.role !== 'teacher' && profile.role !== 'admin')) {
       return Response.json(
         { error: 'Teacher role required to access cohort misconception analytics.' },
         { status: 403 }

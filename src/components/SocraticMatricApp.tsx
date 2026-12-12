@@ -5,6 +5,7 @@ import {
   Activity,
   BarChart3,
   BookOpen,
+  ClipboardList,
   Loader2,
   LogOut,
   Menu,
@@ -12,7 +13,6 @@ import {
   ShieldCheck,
   Timer,
   TrendingUp,
-  Users,
   X,
 } from 'lucide-react'
 import { getBackendClient, isBackendConfigured } from '@/lib/amplify-client'
@@ -33,6 +33,7 @@ export type AppSection =
   | 'quiz'
   | 'progress'
   | 'class-pulse'
+  | 'roster'
   | 'author'
   | 'admin-calibration'
   | 'admin-users'
@@ -89,13 +90,6 @@ export function SocraticMatricApp() {
       prof = upserted.data
     }
 
-    const [topicsRes, objectivesRes, attemptsRes, quizzesRes] = await Promise.all([
-      backend.from('curriculum_topics').select('*').order('sort_order', { ascending: true }),
-      backend.from('curriculum_objectives').select('*').order('sort_order', { ascending: true }),
-      backend.from('dialog_attempts').select('*').order('created_at', { ascending: false }),
-      backend.from('quiz_sessions').select('*').order('created_at', { ascending: false }),
-    ])
-
     const resolvedProfile = (prof as UserProfile) ?? {
       id: sessionUser.id,
       display_name: sessionUser.name || 'Matric Learner',
@@ -104,6 +98,17 @@ export function SocraticMatricApp() {
       home_language: 'EFAL',
       grade: 12,
     }
+
+    const [topicsRes, objectivesRes, attemptsRes, quizzesRes] = await Promise.all([
+      backend.from('curriculum_topics').select('*').order('sort_order', { ascending: true }),
+      backend.from('curriculum_objectives').select('*').order('sort_order', { ascending: true }),
+      resolvedProfile.role === 'learner'
+        ? backend.from('dialog_attempts').select('*').order('created_at', { ascending: false })
+        : Promise.resolve({ data: [] }),
+      resolvedProfile.role === 'learner'
+        ? backend.from('quiz_sessions').select('*').order('created_at', { ascending: false })
+        : Promise.resolve({ data: [] }),
+    ])
 
     setProfile(resolvedProfile)
     setTopics((topicsRes.data ?? []) as CurriculumTopic[])
@@ -154,20 +159,21 @@ export function SocraticMatricApp() {
     return <AuthGate onAuthenticated={loadAuthenticatedWorkspace} />
   }
 
-  const isTeacherOrAdmin = profile.role === 'teacher' || profile.role === 'admin'
-  const isAdmin = profile.role === 'admin'
-
+  // Strictly separated role navigation — no cross-role learner drill UI for Teachers or Admins
   const sidebarContent = (
     <div className="flex h-full flex-col justify-between bg-[#11241E] text-[#E6E2D8]">
       <div>
-        {/* Brand Masthead */}
         <div className="flex items-center justify-between border-b border-white/10 px-5 py-5">
           <div>
             <div className="font-editorial text-xl font-medium tracking-tight text-[#FDFCF9]">
               SocraticMatric
             </div>
             <div className="mt-0.5 font-mono text-[10px] uppercase tracking-widest text-[#9AB3A8]">
-              CAPS Grade 12
+              {profile.role === 'admin'
+                ? 'District Governance'
+                : profile.role === 'teacher'
+                  ? 'Educator Workspace'
+                  : 'CAPS Grade 12'}
             </div>
           </div>
           <button
@@ -180,26 +186,41 @@ export function SocraticMatricApp() {
           </button>
         </div>
 
-        {/* Unified Role Navigation */}
         <nav className="space-y-6 px-3 py-5">
-          {isAdmin && (
-            <NavGroup label="District Governance">
-              <NavItem
-                active={section === 'admin-calibration'}
-                icon={<Activity className="h-4 w-4" />}
-                label="Calibration Lab"
-                onClick={() => navigateTo('admin-calibration')}
-              />
-              <NavItem
-                active={section === 'admin-users'}
-                icon={<ShieldCheck className="h-4 w-4" />}
-                label="Users & Roles"
-                onClick={() => navigateTo('admin-users')}
-              />
-            </NavGroup>
+          {profile.role === 'admin' && (
+            <>
+              <NavGroup label="District Governance">
+                <NavItem
+                  active={section === 'admin-calibration'}
+                  icon={<Activity className="h-4 w-4" />}
+                  label="Calibration Lab"
+                  onClick={() => navigateTo('admin-calibration')}
+                />
+                <NavItem
+                  active={section === 'admin-users'}
+                  icon={<ShieldCheck className="h-4 w-4" />}
+                  label="Users & Roles"
+                  onClick={() => navigateTo('admin-users')}
+                />
+              </NavGroup>
+              <NavGroup label="School Oversight">
+                <NavItem
+                  active={section === 'class-pulse'}
+                  icon={<BarChart3 className="h-4 w-4" />}
+                  label="School Class Pulse"
+                  onClick={() => navigateTo('class-pulse')}
+                />
+                <NavItem
+                  active={section === 'roster'}
+                  icon={<ClipboardList className="h-4 w-4" />}
+                  label="Learner Evidence"
+                  onClick={() => navigateTo('roster')}
+                />
+              </NavGroup>
+            </>
           )}
 
-          {isTeacherOrAdmin && (
+          {profile.role === 'teacher' && (
             <NavGroup label="Classroom">
               <NavItem
                 active={section === 'class-pulse'}
@@ -208,39 +229,46 @@ export function SocraticMatricApp() {
                 onClick={() => navigateTo('class-pulse')}
               />
               <NavItem
+                active={section === 'roster'}
+                icon={<ClipboardList className="h-4 w-4" />}
+                label="Learner Roster"
+                onClick={() => navigateTo('roster')}
+              />
+              <NavItem
                 active={section === 'author'}
                 icon={<PenLine className="h-4 w-4" />}
-                label="Author Objective"
+                label="Curriculum & Authoring"
                 onClick={() => navigateTo('author')}
               />
             </NavGroup>
           )}
 
-          <NavGroup label={isTeacherOrAdmin ? 'Learner Preview' : 'My Studies'}>
-            <NavItem
-              active={section === 'study'}
-              icon={<BookOpen className="h-4 w-4" />}
-              label="Study Studio"
-              onClick={() => navigateTo('study')}
-            />
-            <NavItem
-              active={section === 'quiz'}
-              icon={<Timer className="h-4 w-4" />}
-              label="Timed NSC Drills"
-              badge={quizSessions.length > 0 ? String(quizSessions.length) : undefined}
-              onClick={() => navigateTo('quiz')}
-            />
-            <NavItem
-              active={section === 'progress'}
-              icon={<TrendingUp className="h-4 w-4" />}
-              label="Progress & History"
-              onClick={() => navigateTo('progress')}
-            />
-          </NavGroup>
+          {profile.role === 'learner' && (
+            <NavGroup label="My Studies">
+              <NavItem
+                active={section === 'study'}
+                icon={<BookOpen className="h-4 w-4" />}
+                label="Study Studio"
+                onClick={() => navigateTo('study')}
+              />
+              <NavItem
+                active={section === 'quiz'}
+                icon={<Timer className="h-4 w-4" />}
+                label="Timed NSC Drills"
+                badge={quizSessions.length > 0 ? String(quizSessions.length) : undefined}
+                onClick={() => navigateTo('quiz')}
+              />
+              <NavItem
+                active={section === 'progress'}
+                icon={<TrendingUp className="h-4 w-4" />}
+                label="Progress & History"
+                onClick={() => navigateTo('progress')}
+              />
+            </NavGroup>
+          )}
         </nav>
       </div>
 
-      {/* Signed-in Identity Footer */}
       <div className="border-t border-white/10 p-4">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
@@ -265,12 +293,10 @@ export function SocraticMatricApp() {
 
   return (
     <div className="flex min-h-screen bg-[#F6F3EC]">
-      {/* Desktop Persistent Sidebar */}
       <aside className="hidden w-64 shrink-0 lg:fixed lg:inset-y-0 lg:left-0 lg:block">
         {sidebarContent}
       </aside>
 
-      {/* Mobile Top Bar + Drawer */}
       <div className="fixed inset-x-0 top-0 z-30 flex items-center justify-between border-b border-[#E4DDD0] bg-[#11241E] px-4 py-3 text-[#FDFCF9] lg:hidden">
         <button
           type="button"
@@ -292,18 +318,18 @@ export function SocraticMatricApp() {
         </div>
       )}
 
-      {/* Main Content Canvas */}
       <main className="min-w-0 flex-1 pt-14 lg:pl-64 lg:pt-0">
         <div className="mx-auto max-w-6xl px-5 py-8 sm:px-8 lg:py-10">
-          {(section === 'admin-calibration' || section === 'admin-users') && isAdmin ? (
+          {profile.role === 'admin' && (section === 'admin-calibration' || section === 'admin-users') ? (
             <AdminDashboard
               activeView={section === 'admin-users' ? 'users' : 'calibration'}
               currentUserId={profile.id}
             />
-          ) : (section === 'class-pulse' || section === 'author') && isTeacherOrAdmin ? (
+          ) : profile.role === 'teacher' || profile.role === 'admin' ? (
             <TeacherDashboard
-              activeView={section === 'author' ? 'author' : 'analytics'}
+              activeView={section === 'author' ? 'author' : section === 'roster' ? 'roster' : 'analytics'}
               topics={topics}
+              objectives={objectives}
               onObjectivePublished={(obj) => setObjectives((prev) => [...prev, obj])}
             />
           ) : (
@@ -363,11 +389,7 @@ function NavItem({
         {icon}
         {label}
       </span>
-      {badge && (
-        <span className="font-mono text-[10px] text-[#E5C185]">{badge}</span>
-      )}
+      {badge && <span className="font-mono text-[10px] text-[#E5C185]">{badge}</span>}
     </button>
   )
 }
-
-export { Users }

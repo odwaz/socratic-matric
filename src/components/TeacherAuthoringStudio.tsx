@@ -7,6 +7,7 @@ import { MathText } from './MathText'
 
 interface TeacherAuthoringStudioProps {
   topics: CurriculumTopic[]
+  objectives: CurriculumObjective[]
   onObjectivePublished: (obj: CurriculumObjective) => void
 }
 
@@ -38,6 +39,7 @@ function inferBestTopicId(idea: string, topics: CurriculumTopic[], fallbackId: s
 
 export function TeacherAuthoringStudio({
   topics,
+  objectives,
   onObjectivePublished,
 }: TeacherAuthoringStudioProps) {
   const [topicId, setTopicId] = useState(topics[0]?.id ?? 'phys-newton')
@@ -351,6 +353,51 @@ export function TeacherAuthoringStudio({
           </div>
         </form>
       </div>
+
+      {/* Read-Only Curriculum & NSC Rubric Reference Library */}
+      <section className="space-y-3">
+        <div className="flex items-baseline justify-between">
+          <h2 className="font-editorial text-xl font-medium text-[#11241E]">
+            Published CAPS Curriculum &amp; Marking Rubrics ({objectives.length})
+          </h2>
+          <span className="font-mono text-[10px] uppercase tracking-wider text-[#6B7873]">
+            Read-Only Teacher Reference
+          </span>
+        </div>
+
+        <div className="divide-y divide-[#E4DDD0] border border-[#E4DDD0] bg-[#FDFCF9]">
+          {objectives.map((obj) => {
+            const topic = topics.find((t) => t.id === obj.topic_id)
+            return (
+              <div key={obj.id} className="p-5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#154D38]">
+                      {topic?.subject} · {topic?.caps_code}
+                    </span>
+                    <span className="text-sm font-semibold text-[#11241E]">{obj.title}</span>
+                    {obj.authored_by && (
+                      <span className="border border-[#154D38]/30 px-1.5 py-0.5 font-mono text-[9px] uppercase text-[#154D38]">
+                        Custom
+                      </span>
+                    )}
+                  </div>
+                  <span className="font-mono text-[10px] uppercase text-[#6B7873]">Bloom: {obj.bloom_level}</span>
+                </div>
+                <p className="mt-2 font-editorial text-base text-[#24302C]">
+                  “<MathText text={obj.socratic_prompt} />”
+                </p>
+                <p className="mt-2 text-xs text-[#55625D]">
+                  <strong className="font-mono text-[10px] uppercase tracking-wider text-[#6B7873]">
+                    NSC Guidance:{' '}
+                  </strong>
+                  {obj.caps_memo_guidance}
+                </p>
+              </div>
+            )
+          })}
+        </div>
+      </section>
     </div>
   )
 }

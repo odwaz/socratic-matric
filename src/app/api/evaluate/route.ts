@@ -67,6 +67,12 @@ export async function POST(request: Request) {
 
     const objective = objectiveRow as CurriculumObjective
     const profile = await getServerUserProfile(sessionCtx.user.id)
+    if (profile && profile.role !== 'learner') {
+      return Response.json(
+        { error: 'Only learner accounts can submit Socratic dialog attempts.' },
+        { status: 403 }
+      )
+    }
 
     const grading = await evaluateWithBedrockPanel({
       objective,

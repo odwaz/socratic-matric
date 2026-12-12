@@ -1,4 +1,4 @@
-import { getAuthenticatedUser, getServerAdminDataClient } from '@/lib/amplify-server'
+import { getAuthenticatedUser, getServerAdminDataClient, getServerUserProfile } from '@/lib/amplify-server'
 import { gradeQuizSubmission } from '@/lib/nsc-quiz-bank'
 import type { QuizSession, SubjectName } from '@/lib/types'
 
@@ -31,6 +31,13 @@ export async function POST(request: Request) {
     const sessionCtx = await getAuthenticatedUser()
     if (!sessionCtx) {
       return Response.json({ error: 'Please sign in to save your NSC quiz result.' }, { status: 401 })
+    }
+    const profile = await getServerUserProfile(sessionCtx.user.id)
+    if (profile && profile.role !== 'learner') {
+      return Response.json(
+        { error: 'Only learner accounts can submit timed NSC drill results.' },
+        { status: 403 }
+      )
     }
 
     const body = (await request.json()) as {

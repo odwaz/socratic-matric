@@ -9,16 +9,19 @@ import type {
   MisconceptionHotspot,
 } from '@/lib/types'
 import { TeacherAuthoringStudio } from './TeacherAuthoringStudio'
+import { TeacherLearnerRoster } from './TeacherLearnerRoster'
 
 interface TeacherDashboardProps {
-  activeView: 'analytics' | 'author'
+  activeView: 'analytics' | 'roster' | 'author'
   topics: CurriculumTopic[]
+  objectives: CurriculumObjective[]
   onObjectivePublished: (obj: CurriculumObjective) => void
 }
 
 export function TeacherDashboard({
   activeView,
   topics,
+  objectives,
   onObjectivePublished,
 }: TeacherDashboardProps) {
   const [analytics, setAnalytics] = useState<CohortAnalytics | null>(null)
@@ -73,10 +76,15 @@ export function TeacherDashboard({
     }
   }
 
+  if (activeView === 'roster') {
+    return <TeacherLearnerRoster />
+  }
+
   if (activeView === 'author') {
     return (
       <TeacherAuthoringStudio
         topics={topics}
+        objectives={objectives}
         onObjectivePublished={(obj) => {
           onObjectivePublished(obj)
           void loadAnalytics()

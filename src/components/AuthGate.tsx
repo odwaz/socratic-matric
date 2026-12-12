@@ -191,13 +191,13 @@ export function AuthGate({ onAuthenticated }: AuthGateProps) {
             />
             <FeatureTile
               icon={<Camera className="h-4 w-4 text-amber-700" />}
-              title="Handwritten Working Photos"
-              body="Snap a phone photo of notebook working (stored encrypted in S3) for multimodal vision feedback alongside text explanations."
+              title="Timed NSC Quizzes &amp; KaTeX Math"
+              body="5-minute exam-style drills with shuffled options, textbook KaTeX equations, mastery trend charts, plus optional handwritten photo grading."
             />
             <FeatureTile
               icon={<Users className="h-4 w-4 text-amber-700" />}
-              title="Teacher Misconception Heatmap"
-              body="Shows overburdened public-school teachers exactly which CAPS misconceptions hit their class—plus 5-minute chalkboard mini-lessons."
+              title="Teacher Heatmap &amp; CAPS Authoring"
+              body="Pinpoints class-wide misconceptions, drafts 5-minute chalkboard mini-lessons, and lets teachers author custom CAPS Socratic objectives."
             />
           </div>
 

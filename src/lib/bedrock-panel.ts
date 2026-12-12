@@ -568,3 +568,65 @@ Produce a 5-minute intervention plan with:
     return `**5-Minute CAPS Intervention: ${params.misconceptionLabel}**\n\n1. **60-Second Hook:** Write the misconception on the board without naming any learner and ask for a show of hands on whether it is always true.\n2. **2-Minute Counterexample:** Test one extreme or boundary case step-by-step on the chalkboard so learners see the contradiction visually.\n3. **2-Minute Think-Pair-Share:** Ask learners to explain the corrected rule to their desk partner in their home language first, then in one clear English sentence.`
   }
 }
+
+const ObjectiveDraftSchema = z.object({
+  title: z.string(),
+  description: z.string(),
+  socraticPrompt: z.string(),
+  keyConcepts: z.array(z.string()).min(2),
+  misconceptionCode: z.string(),
+  misconceptionLabel: z.string(),
+  misconceptionExplanation: z.string(),
+  capsMemoGuidance: z.string(),
+})
+
+export type CapsObjectiveDraft = z.infer<typeof ObjectiveDraftSchema>
+
+export async function draftCapsObjectiveWithBedrock(params: {
+  subject: string
+  topicTitle: string
+  idea: string
+  bloomLevel: string
+}): Promise<CapsObjectiveDraft> {
+  const [novaModel] = getConfiguredPanelModels()
+  try {
+    const { parsed } = await callBedrockJson({
+      modelSpec: novaModel,
+      systemPrompt: `You are a South African Grade 12 CAPS / NSC curriculum designer creating an EFAL-fair Socratic dialog objective.
+Use standard inline LaTeX wrapped in single $...$ for mathematical or chemical expressions (e.g. $F = ma$, $x^2$). Return ONLY valid JSON.`,
+      userPrompt: `Subject: Grade 12 ${params.subject}
+Topic: ${params.topicTitle}
+Target Bloom Level: ${params.bloomLevel}
+Teacher's Concept Idea: ${params.idea}
+
+Return ONLY a JSON object with keys:
+{
+  "title": "concise objective title",
+  "description": "1-sentence CAPS learning outcome",
+  "socraticPrompt": "open-ended Socratic exam question asking the learner to explain WHY in their own words (use $...$ for formulas)",
+  "keyConcepts": ["3-4 concrete CAPS concepts required for mastery"],
+  "misconceptionCode": "SHORT-CODE",
+  "misconceptionLabel": "common Matric misconception name",
+  "misconceptionExplanation": "1-sentence explanation of why learners fall for it",
+  "capsMemoGuidance": "1-2 sentences of EFAL-fair NSC marking guidance"
+}`,
+      schema: ObjectiveDraftSchema,
+    })
+    return parsed
+  } catch {
+    return {
+      title: params.idea.slice(0, 70),
+      description: `Explain the core CAPS conceptual reasoning behind ${params.idea}.`,
+      socraticPrompt: `In your own words, explain why "${params.idea}" holds in Grade 12 ${params.subject}, and give one concrete example showing what happens if a key condition changes.`,
+      keyConcepts: [
+        `Accurate conceptual definition of ${params.idea}`,
+        'Clear cause-and-effect link using CAPS principles',
+        'Valid boundary case or real-world example',
+      ],
+      misconceptionCode: 'CAPS-CUSTOM',
+      misconceptionLabel: 'Memorising formula without causal meaning',
+      misconceptionExplanation: 'Learners often substitute numbers without understanding which physical or algebraic assumption governs the formula.',
+      capsMemoGuidance: 'Credit accurate conceptual meaning even when phrased in informal EFAL English.',
+    }
+  }
+}

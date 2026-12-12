@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { BookOpen, Cpu, GraduationCap, Loader2, LogOut, Users } from 'lucide-react'
 import { getBackendClient, isBackendConfigured } from '@/lib/amplify-client'
-import type { CurriculumObjective, CurriculumTopic, DialogAttempt, UserProfile } from '@/lib/types'
+import type {
+  CurriculumObjective,
+  CurriculumTopic,
+  DialogAttempt,
+  QuizSession,
+  UserProfile,
+} from '@/lib/types'
 import { ArchitectureModal } from './ArchitectureModal'
 import { AuthGate } from './AuthGate'
 import { LearnerWorkspace } from './LearnerWorkspace'
@@ -15,6 +21,7 @@ export function SocraticMatricApp() {
   const [topics, setTopics] = useState<CurriculumTopic[]>([])
   const [objectives, setObjectives] = useState<CurriculumObjective[]>([])
   const [attempts, setAttempts] = useState<DialogAttempt[]>([])
+  const [quizSessions, setQuizSessions] = useState<QuizSession[]>([])
   const [activeTab, setActiveTab] = useState<'learner' | 'teacher'>('learner')
   const [showArchModal, setShowArchModal] = useState(false)
 
@@ -35,7 +42,6 @@ export function SocraticMatricApp() {
       return
     }
 
-    // Ensure profile exists (upsert once if first sign-in)
     let { data: prof } = await backend
       .from('user_profiles')
       .select('*')
@@ -61,10 +67,11 @@ export function SocraticMatricApp() {
       prof = upserted.data
     }
 
-    const [topicsRes, objectivesRes, attemptsRes] = await Promise.all([
+    const [topicsRes, objectivesRes, attemptsRes, quizzesRes] = await Promise.all([
       backend.from('curriculum_topics').select('*').order('sort_order', { ascending: true }),
       backend.from('curriculum_objectives').select('*').order('sort_order', { ascending: true }),
       backend.from('dialog_attempts').select('*').order('created_at', { ascending: false }),
+      backend.from('quiz_sessions').select('*').order('created_at', { ascending: false }),
     ])
 
     const resolvedProfile = (prof as UserProfile) ?? {
@@ -80,6 +87,7 @@ export function SocraticMatricApp() {
     setTopics((topicsRes.data ?? []) as CurriculumTopic[])
     setObjectives((objectivesRes.data ?? []) as CurriculumObjective[])
     setAttempts((attemptsRes.data ?? []) as DialogAttempt[])
+    setQuizSessions((quizzesRes.data ?? []) as QuizSession[])
     setActiveTab(resolvedProfile.role === 'teacher' ? 'teacher' : 'learner')
     setCheckingAuth(false)
   }, [])
@@ -94,6 +102,7 @@ export function SocraticMatricApp() {
     }
     setProfile(null)
     setAttempts([])
+    setQuizSessions([])
   }
 
   if (checkingAuth) {
@@ -138,7 +147,7 @@ export function SocraticMatricApp() {
                   }`}
                 >
                   <Users className="h-3.5 w-3.5" />
-                  Cohort Heatmap
+                  Teacher Hub
                 </button>
                 <button
                   type="button"
@@ -176,14 +185,19 @@ export function SocraticMatricApp() {
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         {activeTab === 'teacher' && profile.role === 'teacher' ? (
-          <TeacherDashboard />
+          <TeacherDashboard
+            topics={topics}
+            onObjectivePublished={(obj) => setObjectives((prev) => [...prev, obj])}
+          />
         ) : (
           <LearnerWorkspace
             profile={profile}
             topics={topics}
             objectives={objectives}
             attempts={attempts}
+            quizSessions={quizSessions}
             onAttemptCreated={(attempt) => setAttempts((prev) => [attempt, ...prev])}
+            onQuizCompleted={(session) => setQuizSessions((prev) => [session, ...prev])}
           />
         )}
       </main>

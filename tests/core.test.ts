@@ -5,6 +5,7 @@ import {
   masteryStatusFromScore,
   selectPanelRotation,
 } from '@/lib/bedrock-panel'
+import { buildShuffledQuiz, gradeQuizSubmission, NSC_QUIZ_BANK } from '@/lib/nsc-quiz-bank'
 import { MAX_HANDWRITING_BYTES, validateHandwritingFile } from '@/lib/s3-storage'
 import type { CurriculumObjective, CurriculumTopic, DialogAttempt, UserProfile } from '@/lib/types'
 
@@ -165,5 +166,25 @@ describe('Teacher Cohort Misconception Analytics', () => {
     expect(analytics.misconceptionHotspots[0]?.code).toBe('VPM-ACCEL-ZERO-TOP')
     expect(analytics.interventionAlerts).toHaveLength(1)
     expect(analytics.interventionAlerts[0]?.learnerName).toBe('Lerato')
+  })
+})
+
+describe('Timed NSC Exam Self-Check Quiz Engine', () => {
+  it('builds subject-filtered shuffled quizzes and grades weak topics accurately', () => {
+    const mathQuiz = buildShuffledQuiz('Mathematics', 4)
+    expect(mathQuiz).toHaveLength(4)
+    expect(mathQuiz.every((q) => q.subject === 'Mathematics')).toBe(true)
+
+    const sample1 = NSC_QUIZ_BANK[0]
+    const sample2 = NSC_QUIZ_BANK[6]
+    const graded = gradeQuizSubmission([
+      { questionId: sample1.id, selectedOptionId: sample1.correctOptionId },
+      { questionId: sample2.id, selectedOptionId: 'wrong-choice' },
+    ])
+
+    expect(graded.correctCount).toBe(1)
+    expect(graded.totalQuestions).toBe(2)
+    expect(graded.score).toBe(50)
+    expect(graded.weakTopics).toEqual([sample2.topicTitle])
   })
 })

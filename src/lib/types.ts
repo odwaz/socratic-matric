@@ -31,6 +31,42 @@ export interface CurriculumObjective {
   common_misconceptions: CommonMisconception[]
   caps_memo_guidance: string
   sort_order: number
+  authored_by?: string | null
+  created_at?: string
+}
+
+export interface QuizQuestion {
+  id: string
+  subject: SubjectName
+  topicId: string
+  topicTitle: string
+  capsCode: string
+  prompt: string
+  options: Array<{ id: string; text: string }>
+  correctOptionId: string
+  memoExplanation: string
+  misconceptionTrap: string
+}
+
+export interface QuizAnswerRecord {
+  questionId: string
+  selectedOptionId: string
+  correctOptionId: string
+  isCorrect: boolean
+  topicTitle: string
+}
+
+export interface QuizSession {
+  id: number
+  owner_id: string
+  subject: SubjectName | 'Mixed'
+  score: number
+  correct_count: number
+  total_questions: number
+  duration_seconds: number
+  weak_topics: string[]
+  answers: QuizAnswerRecord[]
+  created_at: string
 }
 
 export interface UserProfile {

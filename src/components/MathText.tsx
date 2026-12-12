@@ -13,10 +13,10 @@ interface TextSegment {
   value: string
 }
 
-function splitMathSegments(input: string): TextSegment[] {
+export function splitMathSegments(input: string): TextSegment[] {
   const segments: TextSegment[] = []
-  // Match $$...$$ (display) or $...$ (inline, not preceded by digit/currency like $0.003)
-  const regex = /(\$\$[\s\S]+?\$\$|\$(?!\d+(?:\.\d+)?\b)(?:\\.|[^$\n\\])+?\$)/g
+  // Match $$...$$ (display) or $...$ (inline math without leading/trailing whitespace)
+  const regex = /(\$\$[\s\S]+?\$\$|\$(?!\s)(?:\\.|[^$\n\\])+?(?<!\s)\$)/g
   let lastIndex = 0
   let match: RegExpExecArray | null
 

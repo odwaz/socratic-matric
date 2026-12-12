@@ -24,7 +24,7 @@ SocraticMatric solves both by evaluating conceptual meaning—never grammar—th
 | **Web App & SSR Hosting** | **AWS Amplify Gen 3** (Basic Free Tier) | Next.js 16 (App Router, TypeScript) built with `@aws-amplifygen3/adapter-nextjs` |
 | **Database & Security** | **Amplify Managed PostgreSQL 17** | Schema & Grade 12 CAPS reference curriculum in `migrations/`; strict Row Level Security (`RLS`) + `GRANT`s on every table |
 | **Authentication** | **Amplify Gen 3 Better Auth** | Email/password Learner & Teacher accounts (`@aws-amplifygen3/backend-client-js` + `createServerAuth`) + 1-click Demo Mode |
-| **Multi-Model AI Panel** | **Amazon Bedrock** (First-Party Amplify Integration) | Rotating 3-stage consensus (**Marker → EFAL Reviewer → Finaliser**) across **Amazon Nova 2 Lite**, **Anthropic Claude Haiku 4.5**, and **Amazon Nova Pro** via Vercel AI SDK (`@ai-sdk/amazon-bedrock`) with zero static credentials |
+| **Multi-Model AI Panel** | **Amazon Bedrock** (First-Party Amplify Integration) | Rotating 3-stage consensus (**Marker → EFAL Reviewer → Finaliser**) across **Amazon Nova 2 Lite**, **Mistral Pixtral Large 25.02**, and **Amazon Nova Pro** via Vercel AI SDK (`@ai-sdk/amazon-bedrock`) with zero static credentials |
 | **Handwritten Working** | **Amazon S3** (First-Party Amplify Integration) | Encrypted (SSE-S3, HTTPS-only) mobile photo uploads of handwritten maths/physics working passed directly into multimodal Bedrock models |
 
 ---

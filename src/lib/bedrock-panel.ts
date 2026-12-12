@@ -27,10 +27,10 @@ export function getConfiguredPanelModels(): [PanelModelSpec, PanelModelSpec, Pan
       costPer1kOutputUsd: 0.0025,
     },
     {
-      id: process.env.BEDROCK_PANEL_MODEL_B ?? 'us.anthropic.claude-haiku-4-5-20251001-v1:0',
-      label: 'Anthropic Claude Haiku 4.5',
-      costPer1kInputUsd: 0.001,
-      costPer1kOutputUsd: 0.005,
+      id: process.env.BEDROCK_PANEL_MODEL_B ?? 'us.mistral.pixtral-large-2502-v1:0',
+      label: 'Mistral Pixtral Large 25.02',
+      costPer1kInputUsd: 0.002,
+      costPer1kOutputUsd: 0.006,
     },
     {
       id: process.env.BEDROCK_PANEL_MODEL_C ?? 'us.amazon.nova-pro-v1:0',

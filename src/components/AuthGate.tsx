@@ -182,7 +182,7 @@ export function AuthGate({ onAuthenticated }: AuthGateProps) {
             <FeatureTile
               icon={<Layers className="h-4 w-4 text-emerald-700" />}
               title="Rotating 3-Model Consensus"
-              body="Amazon Nova 2 Lite, Claude Haiku 4.5, and Nova Pro rotate Marker → Reviewer → Finaliser seats so no single model introduces bias."
+              body="Amazon Nova 2 Lite, Mistral Pixtral Large, and Nova Pro rotate Marker → Reviewer → Finaliser seats so no single model introduces bias."
             />
             <FeatureTile
               icon={<ShieldCheck className="h-4 w-4 text-emerald-700" />}

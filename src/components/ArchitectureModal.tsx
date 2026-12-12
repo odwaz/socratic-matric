@@ -53,7 +53,7 @@ export function ArchitectureModal({ open, onClose }: { open: boolean; onClose: (
             status={health ? `Active (${health.bedrockRegion})` : 'Checking...'}
             detail={
               health?.bedrockPanelModels.map((m) => m.label).join(' · ') ??
-              'Nova 2 Lite · Claude Haiku 4.5 · Nova Pro'
+              'Nova 2 Lite · Mistral Pixtral Large · Nova Pro'
             }
           />
           <StatusCard
